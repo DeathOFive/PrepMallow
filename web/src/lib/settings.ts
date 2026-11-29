@@ -5,6 +5,8 @@ export type PageEdit = { index: number; rotation: number; keep: boolean; thumb?:
 export type ImageType = "image/jpeg" | "image/png" | "image/webp";
 
 export const defaultSettings = {
+  collageColumns: "2", collageCell: "800", collageGap: "16", collageFit: "contain",
+  numberStart: "1", numberSize: "12",
   target: "200", keepPixels: false, compressWidth: "", compressHeight: "", compressFit: "pad",
   width: "1080", height: "1080", fit: "contain", format: "image/jpeg", quality: "88",
   pageSize: "a4", orientation: "auto", margin: "24",

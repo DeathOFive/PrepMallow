@@ -111,3 +111,36 @@
     45% { scale: 1.17; }
   }
 }
+
+/* Small, finite feedback animations; avoid layout thrashing and perpetual motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .app-tool-screen .file-drop {
+    transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+  }
+  .app-tool-screen .file-drop-small { animation: pm-confirm 260ms var(--pm-enter-easing); }
+  .app-tool-screen .entry-thumbnail { animation: pm-pop 220ms var(--pm-enter-easing) backwards; }
+  .app-tool-screen .work-status { animation: pm-fade 180ms ease-out; }
+  .app-tool-screen .result-section { animation: pm-result 320ms var(--pm-enter-easing) backwards; }
+  .app-tool-screen .button, .app-tool-screen .icon-button {
+    transition: transform 140ms var(--pm-tap-easing), background-color 160ms ease;
+  }
+  .app-tool-screen .button:active:not(:disabled), .app-tool-screen .icon-button:active:not(:disabled) {
+    transform: scale(.975);
+  }
+  .app-tool-screen .notice-error { animation: pm-rise 200ms var(--pm-enter-easing) backwards; }
+  @keyframes pm-confirm {
+    0%, 100% { box-shadow: none; }
+    45% { box-shadow: 0 0 0 3px #a38fbe48; }
+  }
+  @keyframes pm-pop {
+    from { opacity: .45; transform: scale(.94); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  @keyframes pm-result {
+    from { opacity: 0; transform: translateY(8px) scale(.99); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-tool-screen .spin { animation-duration: 2s; }
+}

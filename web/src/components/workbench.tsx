@@ -257,7 +257,7 @@ export function Workbench({ tool }: { tool: Tool }) {
 
   const renamePreview = slug === "rename-files" ? plannedNames(entries, settings) : [];
   const ready = entries.length > 0 && !loadingSample && !pickingFiles && !busy
-    && (slug !== "merge-pdf" || entries.length >= 2)
+    && ((slug !== "merge-pdf" && slug !== "image-collage") || entries.length >= 2)
     && (slug !== "organize-pdf" || (!loadingPages && !pageError && pages.some((page) => page.keep)))
     && (slug !== "open-zip" || archive.selection.length > 0);
 
@@ -317,6 +317,7 @@ export function Workbench({ tool }: { tool: Tool }) {
         </ul>}
         {entries.length > 1 && <BatchOrder entries={entries} busy={busy} onChange={changeEntries} />}
         {slug === "merge-pdf" && entries.length === 1 && <p className="field-note">Add one more PDF to combine the documents.</p>}
+        {slug === "image-collage" && entries.length === 1 && <p className="field-note">Add one more photo to create a collage.</p>}
         {slug === "merge-pdf" && entries.length > 0 && <MergeRanges entries={entries} settings={settings} busy={busy} update={updateSettings} />}
         {slug === "open-zip" && entries[0] && <ArchiveList key={entries[0].id} archive={archive} busy={busy}
           onChange={selection => { archive.update(selection); updateSettings({}); }} />}

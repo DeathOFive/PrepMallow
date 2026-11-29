@@ -75,6 +75,19 @@ export function ToolOptions({ slug, settings, update }) {
     );
 
     switch (slug) {
+    case "image-collage":
+        return group(
+            select("collageColumns", "Columns", [["1", "1 · vertical"], ["2", "2"], ["3", "3"], ["4", "4"]]),
+            select("collageCell", "Tile size (px)", [["320", "320 · compact"], ["800", "800 · balanced"], ["1200", "1200 · detailed"]]),
+            input("collageGap", "Spacing (px)", "16", "0–64 pixels", true),
+            select("collageFit", "Photo fit", [["contain", "Keep full photo"], ["crop", "Fill tile"]]),
+            color("background", "Background"), format(), quality(), outputName("photo-collage"),
+            note("Use the file order arrows to rearrange photos. Large grids are scaled to fit the device's image limits."));
+    case "number-pdf":
+        return group(pages(), input("numberStart", "Starting number", "1", "Numbering follows document order.", true),
+            input("numberSize", "Text size (pt)", "12", "8–24 points", true), outputName("numbered"),
+            note("Numbers are added at the bottom center. Check for overlap with existing footers; signed PDFs may lose signature validity."));
+
     case "compress-image":
         return group(
             input("target", "Maximum size per image (KB)", "200", "", true),

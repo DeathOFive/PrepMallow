@@ -21,6 +21,27 @@ export type Tool = {
 
 const newTools: Tool[] = [
     {
+        slug: "image-collage", group: "Images", title: "Make a photo collage",
+        short: "Combine photos into one tidy grid.",
+        seoTitle: "Combine Photos Into a Collage",
+        description: "Arrange multiple photos in a grid. Choose columns, spacing, tile size and background. Keep entire photos or crop them to fill each tile.",
+        intake: "image", action: "Create collage",
+        steps: ["Choose at least two photos.", "Arrange them and choose the grid layout.", "Create and save the combined image."],
+        faq: ["Will the original photos change?", "No. The collage is a new file. Original photos stay untouched."],
+        related: ["compress-image", "resize-image", "images-to-pdf"],
+    },
+    {
+        slug: "number-pdf", group: "PDF", title: "Add PDF page numbers",
+        short: "Number pages without turning text into images.",
+        seoTitle: "Add Page Numbers to a PDF",
+        description: "Add centered footer numbers to all or selected pages, with a custom starting number and text size. Review pages that already have footer content.",
+        intake: "pdf", single: true, action: "Add page numbers",
+        steps: ["Choose an unencrypted PDF.", "Choose pages and starting number.", "Review and save the numbered copy."],
+        faq: ["Can I skip the cover?", "Yes. Enter a range starting on page 2 and set the starting number to 1."],
+        related: ["organize-pdf", "merge-pdf", "split-pdf"],
+    },
+
+    {
         slug: "crop-image",
         group: "Images",
         title: "Crop & rotate images",

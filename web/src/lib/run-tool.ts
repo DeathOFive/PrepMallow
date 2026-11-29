@@ -22,6 +22,10 @@ export async function runTool(slug: string, entries: Entry[], settings: Settings
     signal.throwIfAborted();
     const first = entries[0].file;
     switch (slug) {
+    case "image-collage":
+        return singleResult(await (await import("./extra-tools")).makeCollage(entries, settings, progress, signal));
+    case "number-pdf":
+        return singleResult(await (await import("./extra-tools")).numberPdf(first, settings, progress, signal));
     case "images-to-pdf":
         return singleResult(await (await import("./pdf-edits")).photosToPdf(entries, settings, progress, signal));
     case "merge-pdf":

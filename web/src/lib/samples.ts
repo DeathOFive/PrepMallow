@@ -75,6 +75,6 @@ export async function sampleFiles(tool: Tool) {
   if (tool.slug === "rename-files" || tool.slug === "create-zip") {
     return ["notes-final.txt", "ideas-old.txt", "checklist-copy.txt"].map((name) => new File(["PrepMallow sample file.\n"], name, { type: "text/plain" }));
   }
-  if (tool.slug === "images-to-pdf") return Promise.all([samplePhoto(), samplePhoto("field-notes.jpg", 1)]);
+  if (tool.slug === "images-to-pdf" || tool.slug === "image-collage") return Promise.all([samplePhoto(), samplePhoto("field-notes.jpg", 1)]);
   return [await samplePhoto()];
 }

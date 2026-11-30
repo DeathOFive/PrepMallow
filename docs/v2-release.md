@@ -44,10 +44,11 @@ toolchain; F-Droid packaging must review any enabled optional build.
 - Check touch targets, narrow screens and reduced motion; benchmark the WASM
   path rather than claiming unmeasured performance.
 - Candidate version is 2.0.0 / code 3; listing metadata is updated. Verify the prior APK version code and run release checks before approval.
-- Sign with the existing official distribution key outside Git; use
-  `apksigner verify --verbose --print-certs` and `sha256sum` on the exact APK.
-  Publish the hash and signing certificate SHA-256 per distribution channel
-  through the official website/release page. Never substitute an invented hash.
+- Sign with the new local distribution key. Verify the APK with
+  `apksigner verify --verbose --print-certs` and record its SHA-256.
+  Test the fresh install and confirm that Android rejects the in-place install
+  over v1.0.1. Publish the hash, new signer fingerprint and reinstall instructions
+  through the official website or release page.
 - Publish the new release from a tag containing matching source. The WordPress
   theme is separate and is not deployed by this branch.
 

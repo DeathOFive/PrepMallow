@@ -4,7 +4,7 @@ Record commit, APK SHA-256, signing certificate, device, Android and WebView ver
 
 | Test | Acceptance criteria | Result |
 | --- | --- | --- |
-| Install/upgrade | Fresh install and same-signer upgrade; app ID and version correct | Pending |
+| Install/upgrade | Fresh install succeeds, in-place install over v1.0.1 is rejected, and app ID and version are correct | Pending |
 | Offline launch | Airplane mode, no network required; all tools open | Pending |
 | File/folder picker and incoming Share | Correct files selected; cancellation safe | Pending |
 | SmartPrep | JPEG/WebP, exact 600×600, 50 KB, HEIC/PNG, impossible constraints rejected | Pending |
@@ -15,6 +15,6 @@ Record commit, APK SHA-256, signing certificate, device, Android and WebView ver
 | Navigation/accessibility | Back, rotation, focus, small screens, reduced motion | Pending |
 | Resource limits | Large inputs handled without crashes, responsive cancellation | Pending |
 | Release hardening | R8 release works; native bridge functional; no INTERNET permission | Pending |
-| Authenticity | Release signer matches trusted previous release and SHA-256 matches final bytes | Pending |
+| Authenticity | Release signer is the new distribution certificate, differs from v1.0.1, and SHA-256 matches final bytes | Pending |
 
 Android OCR is not part of this candidate. WASM parity/performance and F-Droid provenance are separate review tasks.

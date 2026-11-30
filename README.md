@@ -54,6 +54,12 @@ The 2.0 source is being prepared for release. The candidate build declares versi
 
 Requires Android 10+ and Android System WebView 110+. For the known v1.0.1 release, use its [official release page](https://github.com/DeathOFive/PrepMallow/releases/tag/v1.0.1). Open the APK on the device, grant install permission to the app opening it if prompted, and complete installation. Pick a tool, select files, then Save or Share the result. The stable application ID is `com.saaimsohail.prepmallow.mobile`.
 
+### Installing 2.0.0 after v1.0.1
+
+The signing key for the v1.0.1 GitHub APK was lost when its build workspace was cleaned up. PrepMallow 2.0.0 will use a new signing key and keep the same app ID. Android requires a fresh install, including for users who installed the v1.0.1 APK from the historical v1.1.0 release.
+
+Once v2.0.0 is available, save anything you want to keep outside the app before uninstalling v1.0.1. Uninstalling removes app settings and files stored inside the app. Files already saved to shared storage, such as Downloads, stay on your device. Then install the signed v2.0.0 APK from GitHub Releases.
+
 F-Droid packaging is requested, not approved: [tracking request #4865](https://gitlab.com/fdroid/rfp/-/work_items/4865) · [packaging notes](FDROID.md).
 
 ## Use it from a terminal

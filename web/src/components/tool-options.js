@@ -88,8 +88,19 @@ export function ToolOptions({ slug, settings, update }) {
             input("numberSize", "Text size (pt)", "12", "8–24 points", true), outputName("numbered"),
             note("Numbers are added at the bottom center. Check for overlap with existing footers; signed PDFs may lose signature validity."));
 
+    case "verify-download":
+        return group(input("expectedDigest", "Trusted SHA-256", "64 hexadecimal characters"),
+            note("For the official PrepMallow APK, obtain the expected hash from the official release page when published. This does not validate the APK signing certificate."));
+    case "photo-workflow":
     case "smart-prep":
         return group(
+            slug === "photo-workflow" && group(
+                note("Recipe: grayscale / watermark → size and format optimization → verification → naming / ZIP."),
+                check("smartGray", "Convert to grayscale"),
+                input("watermark", "Optional watermark", "For application only"),
+                input("workflowName", "Optional numbered filename prefix", "application"),
+                check("workflowZip", "Package verified photos into one ZIP")
+            ),
             input("target", "Maximum size per photo (KB)", "200", "1 KB = 1,000 bytes", true),
             presets("Common limits", [["50 KB", "50"], ["100 KB", "100"], ["200 KB", "200"], ["500 KB", "500"], ["1 MB", "1000"]], target => update({ target }), value => settings.target === value),
             select("smartFormat", "Required format", [["auto", "Automatic · JPG or WebP"], ["image/jpeg", "JPG"], ["image/webp", "WebP"]], "Select JPG if your upload form specifically requires it."),

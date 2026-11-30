@@ -14,12 +14,13 @@ import "./app/globals.css";
 import "./app/workspace.css";
 import "./app/android.css";
 import "./app/android-motion.css";
+import "./app/v2.css";
 
 const filters = ["All tools", "Images", "PDF", "File utilities", "Saved"] as const;
 type Filter = typeof filters[number];
 const groupIcons = { Images: ImageIcon, PDF: FileText, "File utilities": Archive };
-const quickTools = ["smart-prep", "images-to-pdf", "merge-pdf", "check-file"];
-const quickIcons = { "smart-prep": ArrowDownToLine, "images-to-pdf": FileImage, "merge-pdf": FilePlus, "check-file": FileCheck };
+const quickTools = ["smart-prep", "photo-workflow", "images-to-pdf", "verify-download"];
+const quickIcons = { "smart-prep": ArrowDownToLine, "photo-workflow": FilePlus, "images-to-pdf": FileImage, "verify-download": ShieldCheck };
 
 function navigate(href: string) {
   const next = "#" + (href.replace(/\/+$/, "") || "/");
@@ -32,7 +33,7 @@ function initialRoute() {
 
 function sharedTool(files: File[]) {
   const kinds = files.map(kindOf);
-  if (kinds.every(kind => kind === "image")) return "compress-image";
+  if (kinds.every(kind => kind === "image")) return "smart-prep";
   if (kinds.every(kind => kind === "pdf")) return files.length > 1 ? "merge-pdf" : "organize-pdf";
   if (kinds.length === 1 && kinds[0] === "zip") return "open-zip";
   return "check-file";
@@ -74,8 +75,9 @@ function Home({ favorites, importFiles }: { favorites: string[]; importFiles: (s
   return <div className="app-wrap app-home">
     <section className="app-intro" aria-label="Open files">
       <div>
-        <h1>Get your files<br />ready to send.</h1>
-        <p>Photos, PDFs and ZIPs, all on your phone.</p>
+        <span className="pm-v2-kicker">PREPMALLOW 2.0 · PREVIEW</span>
+        <h1>Ready for your<br />next upload.</h1>
+        <p>Prepare, verify and share files. Everything stays on your device.</p>
         <button className="app-open" type="button" disabled={picking} onClick={openFiles}>
           <FolderOpen size={18} /> {picking ? "Opening files…" : "Choose files"} <ArrowRight size={17} />
         </button>
@@ -97,7 +99,7 @@ function Home({ favorites, importFiles }: { favorites: string[]; importFiles: (s
       </button>)}
     </div>
     {!search && filter === "All tools" && <section className="app-quick" aria-labelledby="quick-title">
-      <h2 id="quick-title">Quick tools</h2>
+      <h2 id="quick-title">Start with a task</h2>
       <div className="app-quick-grid">{quickTools.map(slug => {
         const tool = toolBySlug(slug)!;
         const Icon = quickIcons[slug as keyof typeof quickIcons];

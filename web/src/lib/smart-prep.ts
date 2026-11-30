@@ -2,12 +2,13 @@
  * SPDX-License-Identifier: GPL-3.0-only
  */
 import { boundedDimensions, decodeImage, encode, extension, makeCanvas } from "./images";
-import { drawSource } from "./image-edits";
+import { drawSource, drawWatermark } from "./image-edits";
+import { grayscaleCanvas } from "./image-kernel";
 import { fileSize, integer, MAX_EDGE, MAX_PIXELS, stemOf, type Output } from "./file-utils";
 import type { ImageType, Settings } from "./settings";
 import { searchImage } from "./smart-search";
 
-export async function prepareImage(file: File, settings: Settings, signal: AbortSignal): Promise<Output> {
+export async function prepareImage(file: File, settings: Settings, signal: AbortSignal, workflow = false): Promise<Output> {
     const limit = integer(settings.target, "Maximum size", 5, 25000) * 1000;
     const hasWidth = Boolean(settings.compressWidth.trim());
     const hasHeight = Boolean(settings.compressHeight.trim());
@@ -28,12 +29,16 @@ export async function prepareImage(file: File, settings: Settings, signal: Abort
             height = integer(settings.compressHeight, "Height", 1, MAX_EDGE);
             if (width * height > MAX_PIXELS) throw new Error("Choose dimensions within 24 megapixels.");
         }
+        if (workflow && settings.smartGray) await (await import("./image-kernel")).initializeKernel();
+        signal.throwIfAborted();
         const result = await searchImage({
             width, height, limit, formats, exact, signal,
             render(w: number, h: number) {
                 const { canvas, context } = makeCanvas(w, h);
                 try {
                     drawSource(context, source, w, h, exact ? (settings.compressFit === "crop" ? "crop" : "pad") : "stretch", matte);
+                    if (workflow && settings.smartGray) grayscaleCanvas(context, w, h, signal);
+                    if (workflow && settings.watermark.trim()) drawWatermark(context, w, h, { ...settings, watermark: settings.watermark.slice(0, 150) });
                 } catch (error) {
                     canvas.width = canvas.height = 1;
                     throw error;

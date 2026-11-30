@@ -47,6 +47,9 @@ def bundleWorkspace = tasks.register("bundleWorkspace", Exec) {
     inputs.dir(workspace.dir("src"))
     inputs.dir(workspace.dir("public"))
     inputs.files(workspace.file("build.mjs"), workspace.file("package.json"), workspace.file("package-lock.json"))
+    def kernelPath = System.getenv("PM_RUST_WASM")
+    inputs.property("rustKernelPath", kernelPath ?: "")
+    if (kernelPath) inputs.file(new File(kernelPath))
     outputs.dir(workspaceAssets)
     commandLine("node", "build.mjs", workspaceAssets.get().asFile.absolutePath)
 }

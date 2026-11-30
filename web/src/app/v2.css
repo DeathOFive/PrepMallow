@@ -1,0 +1,13 @@
+/* Copyright (C) 2026 Saaim Sohail; SPDX-License-Identifier: GPL-3.0-only */
+.pm-v2-kicker { display: block; font-size: 10px; letter-spacing: .13em; font-weight: 800; color: #e5d8fa; margin-bottom: 12px; }
+.app-intro { background: radial-gradient(ellipse at 88% 20%, #73549b 0, #3f3056 48%, #282137 100%); border: 1px solid #ffffff24; }
+.app-quick-card { min-height: 100px; border-radius: 18px; box-shadow: 0 3px 12px #3825510b; }
+.app-quick-card:first-child { background: linear-gradient(135deg,#eee6fa,#e6d7fb); }
+.app-quick-card:nth-child(2) { background: linear-gradient(135deg,#f9eee5,#f7dfcf); }
+.app-quick-card:focus-visible,.app-tool-row:focus-visible,.app-open:focus-visible { outline: 3px solid #9270bd; outline-offset: 3px; }
+.result-facts dd { overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) {
+  .app-quick-card { transition: transform 160ms ease, box-shadow 160ms ease; }
+  .app-quick-card:active { transform: scale(.98); }
+}
+@media (max-width: 360px) { .pm-v2-kicker { letter-spacing: .06em; font-size: 9px; } .app-quick-card { min-height: 90px; } }

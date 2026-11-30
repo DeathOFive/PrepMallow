@@ -1,0 +1,55 @@
+# PrepMallow 2.0 development release checklist
+
+## Implemented in this branch
+- SmartPrep and reusable photo workflow (optional grayscale, watermark, names,
+  and ZIP packaging after all images pass).
+- Download SHA-256 comparison tool; no embedded official digest or signer
+  fingerprint until a real official signed artifact exists.
+- New home design and task shortcuts, reduced-motion support.
+- Desktop JSON CLI: inspect, verify, prepare and offline Tesseract OCR.
+- Optional Rust/WASM grayscale kernel, built from source with JS fallback.
+- CI definition for JS tests, CLI tests, Rust tests and Android release builds.
+
+## Build both variants
+
+Default JS implementation:
+```sh
+cd web && npm ci && npm test && npm run build
+cd ..
+./gradlew --no-daemon assembleRelease lintRelease
+```
+
+Optional WASM implementation (absolute path required):
+```sh
+rustup target add wasm32-unknown-unknown
+cargo test --manifest-path engine/Cargo.toml
+cargo build --manifest-path engine/Cargo.toml --target wasm32-unknown-unknown --release
+PM_RUST_WASM="$PWD/engine/target/wasm32-unknown-unknown/release/prepmallow_kernel.wasm" ./gradlew --no-daemon assembleRelease lintRelease
+```
+
+Compare output pixels in JS and WASM, verify performance and cancellation
+before calling the Rust path faster. Default distribution requires no Rust
+toolchain; F-Droid packaging must review any enabled optional build.
+
+## Release gate (not yet completed)
+- Confirm CI results and build source provenance; fix any failures.
+- Test actual Android devices with WebView 110 and recent WebView, including
+  every existing tool, file picking, sharing, cancellation, rotations and Back.
+- Test all new workflows, impossible requirements, ZIP partial failures and
+  exact pixels, verify matching/mismatching hashes, inspect EXIF/GPS.
+- Audit dependency licenses and codec provenance for F-Droid. No network
+  permission or new tracking dependencies.
+- Android OCR needs a separately reviewed, source-buildable local engine and
+  language data; do not advertise it as shipped.
+- Check touch targets, narrow screens and reduced motion; benchmark the WASM
+  path rather than claiming unmeasured performance.
+- Bump Android version code/name and update release listing/README only once
+  the final scope and tests are approved.
+- Sign with the existing official distribution key outside Git; use
+  `apksigner verify --verbose --print-certs` and `sha256sum` on the exact APK.
+  Publish the hash and signing certificate SHA-256 per distribution channel
+  through the official website/release page. Never substitute an invented hash.
+- Publish the new release from a tag containing matching source. The WordPress
+  theme is separate and is not deployed by this branch.
+
+Stable release and public licensing are unchanged.

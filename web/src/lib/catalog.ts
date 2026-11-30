@@ -21,6 +21,26 @@ export type Tool = {
 
 const newTools: Tool[] = [
     {
+        slug: "photo-workflow", group: "Images", title: "Photo workflows",
+        short: "Prepare, rename and package photos in one run.",
+        seoTitle: "Batch Photo Preparation Workflow",
+        description: "Combine optional grayscale and watermarking with SmartPrep size and dimension checks, sequential names, and ZIP packaging. Save your recipe on this device.",
+        intake: "image", action: "Run workflow",
+        steps: ["Select your photos.", "Set the recipe and upload requirements.", "Review verified outputs and save."],
+        faq: ["Will the workflow overwrite my photos?", "No. It creates separate copies, and never packages failed files as successful results."],
+        related: ["smart-prep", "create-zip", "check-file"],
+    },
+    {
+        slug: "verify-download", group: "File utilities", title: "Verify a download",
+        short: "Compare a local file against a trusted SHA-256.",
+        seoTitle: "Verify a File SHA-256 Checksum",
+        description: "Paste the expected SHA-256 from a trusted publisher and compare a selected file locally. A matching hash proves byte equality, not publisher identity.",
+        intake: "any", single: true, action: "Verify checksum",
+        steps: ["Find the publisher's trusted SHA-256.", "Select the downloaded file and paste the digest.", "Compare the result."],
+        faq: ["Does a matching hash prove a file is safe?", "No. The expected hash must come from a trusted source; APK signing certificates must be verified separately."],
+        related: ["check-file", "create-zip"],
+    },
+    {
         slug: "smart-prep", group: "Images", title: "SmartPrep · Fit upload requirements",
         short: "Make upload-ready photos in one step.",
         seoTitle: "Prepare Images for an Upload Size and Dimensions",

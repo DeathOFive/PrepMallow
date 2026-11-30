@@ -21,6 +21,36 @@ export type Tool = {
 
 const newTools: Tool[] = [
     {
+        slug: "photo-workflow", group: "Images", title: "Photo workflows",
+        short: "Prepare, rename and package photos in one run.",
+        seoTitle: "Batch Photo Preparation Workflow",
+        description: "Combine optional grayscale and watermarking with SmartPrep size and dimension checks, sequential names, and ZIP packaging. Save your recipe on this device.",
+        intake: "image", action: "Run workflow",
+        steps: ["Select your photos.", "Set the recipe and upload requirements.", "Review verified outputs and save."],
+        faq: ["Will the workflow overwrite my photos?", "No. It creates separate copies, and never packages failed files as successful results."],
+        related: ["smart-prep", "create-zip", "check-file"],
+    },
+    {
+        slug: "verify-download", group: "File utilities", title: "Verify a download",
+        short: "Compare a local file against a trusted SHA-256.",
+        seoTitle: "Verify a File SHA-256 Checksum",
+        description: "Paste the expected SHA-256 from a trusted publisher and compare a selected file locally. A matching hash proves byte equality, not publisher identity.",
+        intake: "any", single: true, action: "Verify checksum",
+        steps: ["Find the publisher's trusted SHA-256.", "Select the downloaded file and paste the digest.", "Compare the result."],
+        faq: ["Does a matching hash prove a file is safe?", "No. The expected hash must come from a trusted source; APK signing certificates must be verified separately."],
+        related: ["check-file", "create-zip"],
+    },
+    {
+        slug: "smart-prep", group: "Images", title: "SmartPrep · Fit upload requirements",
+        short: "Make upload-ready photos in one step.",
+        seoTitle: "Prepare Images for an Upload Size and Dimensions",
+        description: "Enter a maximum file size, optional exact dimensions, and required format. SmartPrep compares supported encoders, creates fresh image copies, and checks the results before saving.",
+        intake: "image", action: "Prepare photos",
+        steps: ["Choose one or more photos.", "Enter the upload limit and any required dimensions or format.", "Review verified copies and save them."],
+        faq: ["Will every photo meet the requirements?", "Only matching outputs are returned. If the constraints are too tight, SmartPrep explains what to change."],
+        related: ["check-file", "compress-image", "remove-image-metadata"],
+    },
+    {
         slug: "image-collage", group: "Images", title: "Make a photo collage",
         short: "Combine photos into one tidy grid.",
         seoTitle: "Combine Photos Into a Collage",
@@ -178,6 +208,7 @@ export function fileKindLabel(intake: Intake) {
 }
 
 export const searchKeywords: Record<string, string> = {
+    "smart-prep": "application form upload requirements passport photo target size verify batch automatic",
     "crop-image": "flip straighten square portrait landscape",
     "split-pdf": "separate burst cut break into parts",
     "extract-pdf-text": "copy pdf to txt plain text",

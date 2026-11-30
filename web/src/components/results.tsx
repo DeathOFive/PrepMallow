@@ -151,7 +151,7 @@ export function Results({ result, slug, onHandoff }: {
 
   return <section className="result-section" aria-label="Results">
     <div className="results-head">
-      <h2>{result.items.length ? slug === "check-file" ? "File check complete" : "Ready to save" : "Files need attention"}</h2>
+      <h2>{result.items.length ? slug === "check-file" || slug === "verify-download" ? "File check complete" : "Ready to save" : "Files need attention"}</h2>
       {slug === "check-file" && result.items.length > 0 && <ExportButtons blob={checkReport(result)}
         name="prepmallow-file-report.csv" label="Save CSV" share={false} />}
       {(downloads.length > 1 || (slug === "open-zip" && downloads.length > 0)) && <button className="button button-dark" type="button" disabled={zipping} onClick={saveAll}>

@@ -1,7 +1,7 @@
 /* Copyright (C) 2026 Saaim Sohail
  * SPDX-License-Identifier: GPL-3.0-only
  */
-import { uniqueNames, type Entry, type Output } from "./file-utils";
+import { uniqueNames, safeName, nameParts, type Entry, type Output } from "./file-utils";
 import { checkFile, renameFiles } from "./file-tools";
 import type { PageEdit, Settings } from "./settings";
 
@@ -55,7 +55,14 @@ export async function runTool(slug: string, entries: Entry[], settings: Settings
         progress("Processing file " + (index + 1) + " of " + entries.length);
         try {
             let output;
-            if (slug === "check-file") output = await checkFile(entry, settings, signal);
+            if (slug === "verify-download") output = await (await import("./verify-download")).verifyDownload(entry.file, settings.expectedDigest, signal);
+            else if (slug === "smart-prep" || slug === "photo-workflow") {
+                output = await (await import("./smart-prep")).prepareImage(entry.file, settings, signal, slug === "photo-workflow");
+                if (slug === "photo-workflow" && settings.workflowName.trim()) {
+                    output.name = safeName(settings.workflowName) + "-" + String(index + 1).padStart(2, "0") + nameParts(output.name)[1];
+                }
+            }
+            else if (slug === "check-file") output = await checkFile(entry, settings, signal);
             else if (slug === "compress-pdf") output = await (await import("./pdf-edits")).compressPdf(entry.file, settings, progress, signal);
             else if (slug === "watermark-file" && entry.kind === "pdf") {
                 output = await (await import("./pdf-edits")).watermarkPdf(entry.file, settings, progress, signal);
@@ -68,5 +75,15 @@ export async function runTool(slug: string, entries: Entry[], settings: Settings
             result.errors.push(entry.file.name + " · " + (error instanceof Error ? error.message : "Could not process this file."));
         }
     }
-    return slug === "check-file" ? result : nameResults(result);
+    if (slug === "photo-workflow" && settings.workflowZip && result.items.length && !result.errors.length) {
+        nameResults(result);
+        signal.throwIfAborted();
+        progress("Packaging verified photos");
+        const { packArchive } = await import("./archives");
+        const blob = await packArchive(result.items, signal);
+        signal.throwIfAborted();
+        return singleResult({ name: "prepmallow-ready.zip", blob, detail: result.items.length + " verified photos",
+            facts: [["Prepared files", String(result.items.length)], ["Verification", "Each image met its requested limits"]] });
+    }
+    return slug === "check-file" || slug === "verify-download" ? result : nameResults(result);
 }

@@ -35,6 +35,18 @@ const result = await build({
   define: { "process.env.NODE_ENV": '"production"' },
   external: ["node:*"],
   plugins: [{
+    name: "optional-rust-kernel",
+    setup(builder) {
+      builder.onResolve({ filter: /^pm-rust-kernel$/ }, () => ({ path: "kernel", namespace: "pm-kernel" }));
+      builder.onLoad({ filter: /.*/, namespace: "pm-kernel" }, () => {
+        const filename = process.env.PM_RUST_WASM;
+        if (!filename) return { contents: "export default null;", loader: "js" };
+        const binary = readFileSync(path.resolve(filename));
+        if (binary.length > 1_000_000 || !WebAssembly.validate(binary)) throw new Error("Invalid PrepMallow WASM kernel.");
+        return { contents: binary, loader: "binary" };
+      });
+    },
+  }, {
     name: "workspace-router",
     setup(builder) {
       builder.onResolve({ filter: /^next\/(link|navigation)$/ }, () => ({ path: path.join(here, "src/router.tsx") }));

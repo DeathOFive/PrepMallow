@@ -10,7 +10,7 @@ requirements below. This is not an approved F-Droid listing.
 
 - Name: PrepMallow
 - Application ID: `com.saaimsohail.prepmallow.mobile`
-- Version name / code: `1.0.1` / `2`
+- Candidate source version name / code: `2.0.0` / `3` (not yet published or approved)
 - Minimum Android version: Android 10 (API 29)
 - Android System WebView: 110 or newer
 - Source: https://github.com/DeathOFive/PrepMallow
@@ -20,7 +20,7 @@ requirements below. This is not an approved F-Droid listing.
 
 ## Runtime behavior
 
-The app bundles all 17 tools locally and does not request the Android INTERNET
+The 2.0 candidate bundles all 22 tools locally and does not request the Android INTERNET
 permission. It has native document and folder pickers, incoming Share support,
 Save As integration, outgoing Share support, and clipboard integration. It is
 not a WebView that fetches the website.

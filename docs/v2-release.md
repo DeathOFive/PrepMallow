@@ -1,6 +1,6 @@
 # PrepMallow 2.0 development release checklist
 
-## Implemented in this branch
+## Implemented in the release candidate
 - SmartPrep and reusable photo workflow (optional grayscale, watermark, names,
   and ZIP packaging after all images pass).
 - Download SHA-256 comparison tool; no embedded official digest or signer
@@ -43,8 +43,7 @@ toolchain; F-Droid packaging must review any enabled optional build.
   language data; do not advertise it as shipped.
 - Check touch targets, narrow screens and reduced motion; benchmark the WASM
   path rather than claiming unmeasured performance.
-- Bump Android version code/name and update release listing/README only once
-  the final scope and tests are approved.
+- Candidate version is 2.0.0 / code 3; listing metadata is updated. Verify the prior APK version code and run release checks before approval.
 - Sign with the existing official distribution key outside Git; use
   `apksigner verify --verbose --print-certs` and `sha256sum` on the exact APK.
   Publish the hash and signing certificate SHA-256 per distribution channel
@@ -53,3 +52,5 @@ toolchain; F-Droid packaging must review any enabled optional build.
   theme is separate and is not deployed by this branch.
 
 Stable release and public licensing are unchanged.
+
+See [release signing](release-signing.md) and [device test matrix](device-test-matrix.md).

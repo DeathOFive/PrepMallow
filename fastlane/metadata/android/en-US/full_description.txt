@@ -1,28 +1,22 @@
-Get your files ready to send. PrepMallow offers 17 tools for photos, PDFs and ZIPs, with processing on your device and no account required.
+Get your files ready to send. PrepMallow 2.0 offers 22 local Android tools for photos, PDFs and ZIPs, with no account required.
+
+SmartPrep and workflows
+• Fit photos to a file size limit, optional exact dimensions and JPG or WebP output.
+• Combine grayscale and watermarking with preparation, numbered filenames and ZIP export.
+• Verify the result against the requested size, format and dimensions.
 
 Images
-• Compress photos to a target file size.
-• Resize to exact dimensions or fit inside a box.
-• Convert HEIC, JPG, PNG and WebP images.
-• Crop, rotate and flip photos.
-• Remove image metadata from a new copy.
+• Compress, resize and convert photos, including HEIC input.
+• Crop, rotate and flip photos, make collages, and remove original image metadata through re-encoding.
 
 PDFs
-• Combine photos into a PDF.
-• Merge documents and select page ranges.
-• Reorder, rotate, extract and split pages.
-• Export PDF pages as images.
-• Compress scanned or photo-heavy PDFs.
-• Extract selectable text.
+• Combine photos into a PDF, merge documents, reorder and rotate pages, extract and split pages.
+• Export PDF pages as images, compress scans, add page numbers and extract selectable text.
 
 File utilities
-• Add text watermarks to photos or PDF pages.
-• Rename files in batches.
-• Create ZIP archives, or browse and extract their contents.
-• Check file size, format and image dimensions against a form's requirements.
+• Watermark photos or PDF pages, rename files in batches, create and open ZIP archives.
+• Check upload requirements and compare files against a trusted SHA-256 digest.
 
-Use Android's file and folder pickers to choose documents, send files to PrepMallow from another app, and save or share the results through Android's system dialogs.
+Use Android's system file and folder pickers, incoming Share, Save As and outgoing Share. All tools are bundled locally. PrepMallow requests no Internet permission and includes no advertising or analytics SDKs.
 
-All tools are bundled in the app and work offline. PrepMallow does not request the Internet permission and includes no advertising or analytics SDKs.
-
-Requires Android 10 or newer and Android System WebView 110 or newer. Encrypted PDFs, password-protected ZIPs, ZIP64 archives and OCR of image-only scans are not supported. Compression results depend on the input.
+Requires Android 10 or newer and Android System WebView 110 or newer. Encrypted PDFs, password-protected ZIPs, ZIP64 and OCR of image-only scans are not supported on Android. The separate desktop CLI supports offline image OCR with locally installed Tesseract. A checksum match alone does not verify publisher identity.

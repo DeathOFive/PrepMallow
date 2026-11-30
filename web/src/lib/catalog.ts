@@ -21,6 +21,16 @@ export type Tool = {
 
 const newTools: Tool[] = [
     {
+        slug: "smart-prep", group: "Images", title: "SmartPrep · Fit upload requirements",
+        short: "Make upload-ready photos in one step.",
+        seoTitle: "Prepare Images for an Upload Size and Dimensions",
+        description: "Enter a maximum file size, optional exact dimensions, and required format. SmartPrep compares supported encoders, creates fresh image copies, and checks the results before saving.",
+        intake: "image", action: "Prepare photos",
+        steps: ["Choose one or more photos.", "Enter the upload limit and any required dimensions or format.", "Review verified copies and save them."],
+        faq: ["Will every photo meet the requirements?", "Only matching outputs are returned. If the constraints are too tight, SmartPrep explains what to change."],
+        related: ["check-file", "compress-image", "remove-image-metadata"],
+    },
+    {
         slug: "image-collage", group: "Images", title: "Make a photo collage",
         short: "Combine photos into one tidy grid.",
         seoTitle: "Combine Photos Into a Collage",
@@ -178,6 +188,7 @@ export function fileKindLabel(intake: Intake) {
 }
 
 export const searchKeywords: Record<string, string> = {
+    "smart-prep": "application form upload requirements passport photo target size verify batch automatic",
     "crop-image": "flip straighten square portrait landscape",
     "split-pdf": "separate burst cut break into parts",
     "extract-pdf-text": "copy pdf to txt plain text",

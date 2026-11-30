@@ -88,6 +88,17 @@ export function ToolOptions({ slug, settings, update }) {
             input("numberSize", "Text size (pt)", "12", "8–24 points", true), outputName("numbered"),
             note("Numbers are added at the bottom center. Check for overlap with existing footers; signed PDFs may lose signature validity."));
 
+    case "smart-prep":
+        return group(
+            input("target", "Maximum size per photo (KB)", "200", "1 KB = 1,000 bytes", true),
+            presets("Common limits", [["50 KB", "50"], ["100 KB", "100"], ["200 KB", "200"], ["500 KB", "500"], ["1 MB", "1000"]], target => update({ target }), value => settings.target === value),
+            select("smartFormat", "Required format", [["auto", "Automatic · JPG or WebP"], ["image/jpeg", "JPG"], ["image/webp", "WebP"]], "Select JPG if your upload form specifically requires it."),
+            inline(input("compressWidth", "Exact width (px)", "Optional", "", true), input("compressHeight", "Exact height (px)", "Optional", "", true)),
+            note("Enter both dimensions or leave both blank. Blank dimensions allow SmartPrep to reduce resolution if needed."),
+            (settings.compressWidth || settings.compressHeight) && select("compressFit", "Fit method", [["pad", "Keep whole photo with padding"], ["crop", "Center crop to fill"]]),
+            color("background", "Background for transparent areas"),
+            note("Fresh copies omit original EXIF and GPS tags. Results are checked locally before saving. Automatic format selection is a heuristic, not a visual-quality guarantee.")
+        );
     case "compress-image":
         return group(
             input("target", "Maximum size per image (KB)", "200", "", true),

@@ -55,7 +55,8 @@ export async function runTool(slug: string, entries: Entry[], settings: Settings
         progress("Processing file " + (index + 1) + " of " + entries.length);
         try {
             let output;
-            if (slug === "check-file") output = await checkFile(entry, settings, signal);
+            if (slug === "smart-prep") output = await (await import("./smart-prep")).prepareImage(entry.file, settings, signal);
+            else if (slug === "check-file") output = await checkFile(entry, settings, signal);
             else if (slug === "compress-pdf") output = await (await import("./pdf-edits")).compressPdf(entry.file, settings, progress, signal);
             else if (slug === "watermark-file" && entry.kind === "pdf") {
                 output = await (await import("./pdf-edits")).watermarkPdf(entry.file, settings, progress, signal);

@@ -7,6 +7,7 @@ export type ImageType = "image/jpeg" | "image/png" | "image/webp";
 export const defaultSettings = {
   collageColumns: "2", collageCell: "800", collageGap: "16", collageFit: "contain",
   numberStart: "1", numberSize: "12",
+  smartFormat: "auto",
   target: "200", keepPixels: false, compressWidth: "", compressHeight: "", compressFit: "pad",
   width: "1080", height: "1080", fit: "contain", format: "image/jpeg", quality: "88",
   pageSize: "a4", orientation: "auto", margin: "24",
@@ -48,6 +49,7 @@ export const defaultSettings = {
 
 export type Settings = typeof defaultSettings;
 export const reusableSettings: Record<string, (keyof Settings)[]> = {
+  "smart-prep": ["target", "smartFormat", "compressWidth", "compressHeight", "compressFit", "background"],
   "compress-image": ["target", "keepPixels", "format", "compressWidth", "compressHeight", "compressFit", "background", "fillTransparency"],
   "resize-image": ["width", "height", "fit", "format", "quality", "background", "fillTransparency", "noUpscale"],
   "convert-image": ["format", "quality", "background", "fillTransparency"],

@@ -18,8 +18,8 @@ import "./app/android-motion.css";
 const filters = ["All tools", "Images", "PDF", "File utilities", "Saved"] as const;
 type Filter = typeof filters[number];
 const groupIcons = { Images: ImageIcon, PDF: FileText, "File utilities": Archive };
-const quickTools = ["compress-image", "images-to-pdf", "merge-pdf", "check-file"];
-const quickIcons = { "compress-image": ArrowDownToLine, "images-to-pdf": FileImage, "merge-pdf": FilePlus, "check-file": FileCheck };
+const quickTools = ["smart-prep", "images-to-pdf", "merge-pdf", "check-file"];
+const quickIcons = { "smart-prep": ArrowDownToLine, "images-to-pdf": FileImage, "merge-pdf": FilePlus, "check-file": FileCheck };
 
 function navigate(href: string) {
   const next = "#" + (href.replace(/\/+$/, "") || "/");

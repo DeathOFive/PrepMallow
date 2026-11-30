@@ -25,6 +25,7 @@ const result = await build({
   format: "esm",
   target: "chrome110",
   minify: true,
+  sourcemap: false,
   metafile: true,
   legalComments: "eof",
   loader: { ".woff2": "file" },

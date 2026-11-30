@@ -1,86 +1,91 @@
-# PrepMallow
+<div align="center">
+  <img src="fastlane/metadata/android/en-US/images/icon.png" width="112" height="112" alt="PrepMallow official app icon" />
+  <h1>PrepMallow</h1>
+  <p><strong>Your files. Your device. Your privacy.</strong></p>
+  <p>Prepare photos, PDFs and ZIPs for real-world upload requirements — without uploading your files to a processing server.</p>
+  <p><a href="https://saaimsohail.com/prepmallow/">Web tools</a> · <a href="https://github.com/DeathOFive/PrepMallow/releases">Android downloads</a> · <a href="BUILDING.md">Build from source</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
+  <p><a href="https://github.com/DeathOFive/PrepMallow/actions/workflows/v2-checks.yml"><img alt="Development checks" src="https://github.com/DeathOFive/PrepMallow/actions/workflows/v2-checks.yml/badge.svg?branch=main"></a> <a href="LICENSE"><img alt="GPL-3.0-only" src="https://img.shields.io/badge/License-GPL--3.0--only-blue"></a> <a href="https://github.com/DeathOFive/PrepMallow/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/DeathOFive/PrepMallow"></a></p>
+</div>
 
-PrepMallow is a free, open-source toolkit for getting photos, PDFs, and other
-files ready for online forms, email, and sharing. The Android app runs all 17
-tools offline and processes files on your device.
+## Built for the moment a website says “your file is too large”
 
-**[Download PrepMallow v1.0.1 for Android](https://github.com/DeathOFive/PrepMallow/releases/download/v1.0.1/PrepMallow-v1.0.1.apk)**
-· [Release notes](https://github.com/DeathOFive/PrepMallow/releases/tag/v1.0.1)
-· [Try the web tools](https://saaimsohail.com/prepmallow/)
+Need a JPEG under 200 KB at exactly 600 × 600 pixels? Need to combine document photos into a PDF or remove location metadata before sharing? PrepMallow brings the file preparation steps together in a local workspace.
 
-## Install on Android
+| Where | Get started |
+| --- | --- |
+| Browser | [Open the web tools](https://saaimsohail.com/prepmallow/) |
+| Android | [Download a published APK](https://github.com/DeathOFive/PrepMallow/releases) or [build the current source](BUILDING.md) |
+| Developers and AI agents | [Try the local JSON CLI](cli/README.md) (development preview) |
 
-Requires **Android 10 or newer** and **Android System WebView 110 or newer**.
+## Android interface
 
-1. On your Android device, download `PrepMallow-v1.0.1.apk` from the **Assets**
-   section of the [v1.0.1 release](https://github.com/DeathOFive/PrepMallow/releases/tag/v1.0.1).
-2. Open the APK from **Downloads**. If prompted, open **Settings** and enable
-   **Allow from this source** for the browser or Files app that opened it.
-3. Return to the installer, tap **Install**, and open **PrepMallow**.
-4. Pick a tool and select your files. Tap **Save** or **Share** when your result
-   is ready.
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="PrepMallow Android home screen" width="245" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" alt="PrepMallow Android tool screen" width="245" />
+</p>
 
-The v1.0.0 preview and stable app use different application IDs, so they can
-appear alongside one another. The stable application ID is
-`com.saaimsohail.prepmallow.mobile`.
+*Existing app listing screenshots; the 2.0 preview interface differs.*
 
 ## What you can do
 
-| Need | Included Android tools |
+| Task | Tools |
 | --- | --- |
-| Prepare photos | Compress to a target size; resize; convert HEIC, JPG, PNG, and WebP; crop, rotate, and flip; remove image metadata |
-| Prepare PDFs | Turn images into a PDF; merge; organize, rotate, and extract pages; split; render pages as images; compress scans; extract selectable text |
-| Prepare files to share | Add text watermarks; rename files in batches; create ZIPs; browse and extract ZIPs |
-| Check a form's requirements | Check file size, format, and image dimensions |
+| Photos | Target-size compression, resize, format conversion (including HEIC input), crop, rotate, flip, collage, metadata removal |
+| PDFs | Photos to PDF, merge, reorder, rotate, extract pages, split, render to images, compress scans, page numbers, extract selectable text |
+| File utilities | Watermark, batch rename, create and extract ZIPs, inspect file details and upload limits |
+| New in 2.0 source | SmartPrep, reusable photo workflows, local SHA-256 comparison |
 
-For a form that asks for a JPG under 200 KB and exactly 600 × 600 pixels,
-open **Compress images**, set the size and dimensions, and save the result.
-Then use **Check file details** to verify the copy before uploading it.
+The Android source bundles its workspace locally and requests no Internet permission. It has no accounts, advertising or analytics SDKs. The web tools process selected files in your browser; the separately hosted website may not have every Android feature.
 
-Encrypted PDFs, password-protected ZIPs, ZIP64 archives, and OCR of image-only
-scans are not supported. Compression results depend on the source file.
+## PrepMallow 2.0 — in development
 
-## File privacy
+The 2.0 source is on the main branch. A signed 2.0 APK has **not** been published. The current build configuration still declares version 1.0.1; the published v1.1.0 release includes an APK named v1.0.1. Do not assume the release asset includes the new source features.
 
-The Android app bundles its tools locally and does not request the Internet
-permission. It uses Android's document picker, Save As dialog, share sheet,
-and clipboard integration. It has no account requirement, advertising,
-analytics, Google Play Services, or Firebase dependency.
+- **SmartPrep:** choose a file size limit, optional exact dimensions and JPEG/WebP format; compare encodings and verify the result.
+- **Photo workflows:** combine grayscale, watermark, SmartPrep, numbered filenames and ZIP export; remember settings on the device.
+- **Verify a download:** compare a local file with a trusted SHA-256 digest; a match alone does not prove publisher identity.
+- **Agent-friendly CLI:** local JSON commands for inspection, verification, photo preparation and desktop image OCR.
+- **Optional Rust/WASM:** grayscale kernel with a JavaScript fallback; benchmark results are not yet available.
+- **Refreshed workspace:** task shortcuts and motion respecting reduced-motion preferences.
 
-The web tools process selected files in your browser.
-[Read about file handling](https://saaimsohail.com/prepmallow/privacy/).
+[Public roadmap](ROADMAP.md) · [2.0 release checklist](docs/v2-release.md) · [Architecture](docs/architecture.md)
 
-## Source and builds
+## Install on Android
 
-This repository now includes the complete Android application and the bundled
-offline web-tool source:
+Requires Android 10+ and Android System WebView 110+. For the known v1.0.1 release, use its [official release page](https://github.com/DeathOFive/PrepMallow/releases/tag/v1.0.1). Open the APK on the device, grant install permission to the app opening it if prompted, and complete installation. Pick a tool, select files, then Save or Share the result. The stable application ID is `com.saaimsohail.prepmallow.mobile`.
 
-- `app/src/main/java/`: native Android file picker, import/export, share, and
-  local WebView integration.
-- `web/src/`: the 17 tools, React interface, processing code, and Android bridge.
-- `web/package-lock.json`: pinned JavaScript dependencies and integrity hashes.
-- `fastlane/metadata/android/`: app listing text, screenshots, and changelog.
+F-Droid packaging is requested, not approved: [tracking request #4865](https://gitlab.com/fdroid/rfp/-/work_items/4865) · [packaging notes](FDROID.md).
 
-See [BUILDING.md](BUILDING.md) for a command-line build and
-[THIRD_PARTY.md](THIRD_PARTY.md) for dependency sources and licenses.
+## Use it from a terminal
 
-The historical `v1.0.1` tag predates source publication and contains
-documentation only. Build from the current source commit. Private signing keys
-are not included.
+From a checkout of the development source, Python 3.11+:
 
-## F-Droid
+```sh
+python cli/prepmallow.py inspect document.pdf
+python cli/prepmallow.py prepare photo.png --output ready.jpg --max-kb 200 --width 600 --height 600
+python cli/prepmallow.py ocr scan.png --lang eng
+```
 
-The [packaging request #4865](https://gitlab.com/fdroid/rfp/-/work_items/4865) was submitted on 25 November 2026.
-It is awaiting review; PrepMallow is not yet listed in the official F-Droid
-repository. Packaging preparation and codec review notes are in
-[FDROID.md](FDROID.md).
+Photo preparation requires Pillow; OCR requires locally installed Tesseract and language data. OCR is desktop image-only for now. See [CLI setup and JSON contract](cli/README.md). There is no MCP server yet.
+
+## Privacy, limits and trust
+
+Originals are left untouched. File selection uses Android's system document picker; exports are explicit Save/Share actions. See the [web privacy page](https://saaimsohail.com/prepmallow/privacy/) and [security policy](SECURITY.md). Encrypted PDFs, password-protected ZIPs and ZIP64 are unsupported. Compression depends on the input; Android OCR is not yet integrated. Verify the signing certificate for an APK separately from its checksum.
+
+## Build and contribute
+
+```sh
+git clone https://github.com/DeathOFive/PrepMallow.git
+cd PrepMallow/web
+npm ci
+npm test
+npm run build
+```
+
+For Android SDK setup and Gradle instructions, see [BUILDING.md](BUILDING.md). The historical v1.0.1 tag predates complete source publication; build from the current source commit, not that tag.
+
+New contributors are welcome: [good first issues](https://github.com/DeathOFive/PrepMallow/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), [open issues](https://github.com/DeathOFive/PrepMallow/issues), [contribution guide](CONTRIBUTING.md), [community conduct](CODE_OF_CONDUCT.md). If PrepMallow helps you, a star or a concrete bug report is appreciated.
 
 ## License
 
-Copyright (C) 2026 Saaim Sohail.
-
-PrepMallow's own Android and bundled web-tool source is licensed under the
-**GNU General Public License version 3 only (GPL-3.0-only)**. See [LICENSE](LICENSE).
-You may use, study, modify, and redistribute it under that license. Third-party
-libraries and fonts retain their respective licenses, listed in
-[THIRD_PARTY.md](THIRD_PARTY.md).
+Copyright (C) 2026 Saaim Sohail. PrepMallow's own source is [GPL-3.0-only](LICENSE). Third-party components retain their respective licenses; see [THIRD_PARTY.md](THIRD_PARTY.md) and [LICENSES](LICENSES/). The optional Rust and CLI code also identify GPL-3.0-only.

@@ -14,7 +14,7 @@ Need a JPEG under 200 KB at exactly 600 × 600 pixels? Need to combine document 
 | Where | Get started |
 | --- | --- |
 | Browser | [Open the web tools](https://saaimsohail.com/prepmallow/) |
-| Android | [Download a published APK](https://github.com/DeathOFive/PrepMallow/releases) or [build the current source](BUILDING.md) |
+| Android | [Download PrepMallow v2.0.0](https://github.com/DeathOFive/PrepMallow/releases/tag/v2.0.0) or [build the current source](BUILDING.md) |
 | Developers and AI agents | [Try the local JSON CLI](cli/README.md) (development preview) |
 
 ## Android interface
@@ -24,7 +24,7 @@ Need a JPEG under 200 KB at exactly 600 × 600 pixels? Need to combine document 
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" alt="PrepMallow Android tool screen" width="245" />
 </p>
 
-*Existing app listing screenshots; the 2.0 preview interface differs.*
+*Screenshots from an earlier Android release.*
 
 ## What you can do
 
@@ -33,13 +33,13 @@ Need a JPEG under 200 KB at exactly 600 × 600 pixels? Need to combine document 
 | Photos | Target-size compression, resize, format conversion (including HEIC input), crop, rotate, flip, collage, metadata removal |
 | PDFs | Photos to PDF, merge, reorder, rotate, extract pages, split, render to images, compress scans, page numbers, extract selectable text |
 | File utilities | Watermark, batch rename, create and extract ZIPs, inspect file details and upload limits |
-| New in 2.0 source | SmartPrep, reusable photo workflows, local SHA-256 comparison |
+| New in 2.0 | SmartPrep, reusable photo workflows, local SHA-256 comparison |
 
 The Android source bundles its workspace locally and requests no Internet permission. It has no accounts, advertising or analytics SDKs. The web tools process selected files in your browser; the separately hosted website may not have every Android feature.
 
-## PrepMallow 2.0 — in development
+## PrepMallow 2.0
 
-The 2.0 source is being prepared for release. The candidate build declares version **2.0.0** (version code 3). A signed official 2.0 APK has **not** been published. The historical v1.1.0 release contains the same v1.0.1 APK bytes as v1.0.1 according to GitHub asset digests. See [release signing](docs/release-signing.md) for the verification procedure.
+The [official Android v2.0.0 release](https://github.com/DeathOFive/PrepMallow/releases/tag/v2.0.0) includes the signed APK, its SHA-256 checksum and the new signing certificate fingerprint. If you already use v1.0.1, follow the [fresh-install instructions](#installing-200-after-v101).
 
 - **SmartPrep:** choose a file size limit, optional exact dimensions and JPEG/WebP format; compare encodings and verify the result.
 - **Photo workflows:** combine grayscale, watermark, SmartPrep, numbered filenames and ZIP export; remember settings on the device.
@@ -52,13 +52,13 @@ The 2.0 source is being prepared for release. The candidate build declares versi
 
 ## Install on Android
 
-Requires Android 10+ and Android System WebView 110+. For the known v1.0.1 release, use its [official release page](https://github.com/DeathOFive/PrepMallow/releases/tag/v1.0.1). Open the APK on the device, grant install permission to the app opening it if prompted, and complete installation. Pick a tool, select files, then Save or Share the result. The stable application ID is `com.saaimsohail.prepmallow.mobile`.
+Requires Android 10+ and Android System WebView 110+. Download the signed APK from the [v2.0.0 release page](https://github.com/DeathOFive/PrepMallow/releases/tag/v2.0.0). Open the APK on the device, grant install permission to the app opening it if prompted, and complete installation. Pick a tool, select files, then Save or Share the result. The stable application ID is `com.saaimsohail.prepmallow.mobile`.
 
 ### Installing 2.0.0 after v1.0.1
 
-The signing key for the v1.0.1 GitHub APK was lost when its build workspace was cleaned up. PrepMallow 2.0.0 will use a new signing key and keep the same app ID. Android requires a fresh install, including for users who installed the v1.0.1 APK from the historical v1.1.0 release.
+The signing key for the v1.0.1 GitHub APK was lost when its build workspace was cleaned up. PrepMallow 2.0.0 uses a new signing key and keeps the same app ID. Android requires a fresh install, including for users who installed the v1.0.1 APK from the historical v1.1.0 release.
 
-Once v2.0.0 is available, save anything you want to keep outside the app before uninstalling v1.0.1. Uninstalling removes app settings and files stored inside the app. Files already saved to shared storage, such as Downloads, stay on your device. Then install the signed v2.0.0 APK from GitHub Releases.
+Save anything you want to keep outside the app before uninstalling v1.0.1. Uninstalling removes app settings and files stored inside the app. Files already saved to shared storage, such as Downloads, stay on your device. Then install the signed v2.0.0 APK. [Get it on GitHub](https://github.com/DeathOFive/PrepMallow/releases/tag/v2.0.0).
 
 F-Droid packaging is requested, not approved: [tracking request #4865](https://gitlab.com/fdroid/rfp/-/work_items/4865) · [packaging notes](FDROID.md).
 

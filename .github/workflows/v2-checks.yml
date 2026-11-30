@@ -2,6 +2,8 @@ name: PrepMallow development checks
 on:
   pull_request:
   workflow_dispatch:
+  push:
+    branches: [main]
 permissions:
   contents: read
 jobs:
@@ -46,4 +48,30 @@ jobs:
       - run: ./gradlew --no-daemon assembleRelease lintRelease
         env:
           PM_RUST_WASM: ${{ github.workspace }}/engine/target/wasm32-unknown-unknown/release/prepmallow_kernel.wasm
-      - run: ./gradlew --no-daemon assembleRelease lintRelease
+      - name: Check optional WASM release
+        run: |
+          bash scripts/check-apk.sh app/build/outputs/apk/release/app-release-unsigned.apk
+          mkdir -p candidate-wasm
+          cp app/build/outputs/apk/release/app-release-unsigned.apk candidate-wasm/PrepMallow-2.0.0-wasm-unsigned.apk
+          (cd candidate-wasm && sha256sum *.apk > SHA256SUMS)
+      - name: Build default release and installable debug candidate
+        run: ./gradlew --no-daemon assembleRelease lintRelease assembleDebug
+      - name: Verify and collect APKs
+        run: |
+          bash scripts/check-apk.sh app/build/outputs/apk/release/app-release-unsigned.apk
+          mkdir -p candidate
+          cp app/build/outputs/apk/release/app-release-unsigned.apk candidate/PrepMallow-2.0.0-unsigned.apk
+          cp app/build/outputs/apk/debug/app-debug.apk candidate/PrepMallow-2.0.0-preview-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify candidate/PrepMallow-2.0.0-preview-debug.apk
+          bash scripts/check-apk.sh candidate/PrepMallow-2.0.0-preview-debug.apk com.saaimsohail.prepmallow.mobile.preview 2.0.0-preview
+          printf 'Build checkout: %s\nUnsigned release and debug-signed preview; NOT official distribution APKs.\n' "$(git rev-parse HEAD)" > candidate/BUILD-INFO.txt
+          cp candidate/BUILD-INFO.txt candidate-wasm/BUILD-INFO.txt
+          (cd candidate && sha256sum *.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PrepMallow-2.0.0-android-candidates
+          path: |
+            candidate/
+            candidate-wasm/
+          if-no-files-found: error
+          retention-days: 14

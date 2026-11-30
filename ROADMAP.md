@@ -12,7 +12,8 @@ This is a living plan, not a release-date promise. Join the [issue tracker](http
 - [x] Initial home-screen refresh and task shortcuts.
 - [ ] Verify full CI, release APK on representative Android devices, imports/exports, cancellation, memory limits and regression tests.
 - [ ] Review F-Droid dependency/source provenance and confirm release metadata.
-- [ ] Reconcile version names, sign official APK, publish verified hashes and signing fingerprints, and tag matching source.
+- [x] Align the candidate version name/code and listing metadata for 2.0.0.
+- [ ] Confirm previous APK version and signer, sign official APK, publish verified hashes and signing fingerprints, and tag matching source.
 - [ ] Update website and listing screenshots after device verification.
 
 ## After the release gate

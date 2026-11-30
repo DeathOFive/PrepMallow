@@ -75,7 +75,7 @@ function Home({ favorites, importFiles }: { favorites: string[]; importFiles: (s
   return <div className="app-wrap app-home">
     <section className="app-intro" aria-label="Open files">
       <div>
-        <span className="pm-v2-kicker">PREPMALLOW 2.0 · PREVIEW</span>
+        <span className="pm-v2-kicker">PREPMALLOW 2.0</span>
         <h1>Ready for your<br />next upload.</h1>
         <p>Prepare, verify and share files. Everything stays on your device.</p>
         <button className="app-open" type="button" disabled={picking} onClick={openFiles}>

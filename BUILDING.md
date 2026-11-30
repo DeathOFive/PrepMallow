@@ -48,7 +48,7 @@ app. Ordinary file-processing code is in `web/src/lib/`.
 ## Signing and versioning
 
 The stable application ID is `com.saaimsohail.prepmallow.mobile`.
-The published v1.0.1 source declares version name `1.0.1` and version code `2`.
+The 2.0.0 release candidate declares version name `2.0.0` and version code `3`, following the historical v1.0.1 configuration (code 2). Confirm the previous distributed APK version code before upgrading.
 The older `v1.0.1` tag predates source publication and contains documentation
 only; use the current source commit rather than that old tag to build.
 
@@ -98,3 +98,5 @@ identify fingerprints and hashes by distribution channel. A checksum alone
 does not prove publisher identity. Keep signing keys and passwords outside Git.
 
 These changes do not claim F-Droid approval or reproducible build verification.
+
+For the release candidate, see [signing and verification](docs/release-signing.md). CI artifacts are unsigned release builds and a separately installable debug-signed preview; neither is an official release.

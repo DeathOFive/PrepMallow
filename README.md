@@ -39,7 +39,7 @@ The Android source bundles its workspace locally and requests no Internet permis
 
 ## PrepMallow 2.0 — in development
 
-The 2.0 source is on the main branch. A signed 2.0 APK has **not** been published. The current build configuration still declares version 1.0.1; the published v1.1.0 release includes an APK named v1.0.1. Do not assume the release asset includes the new source features.
+The 2.0 source is being prepared for release. The candidate build declares version **2.0.0** (version code 3). A signed official 2.0 APK has **not** been published. The historical v1.1.0 release contains the same v1.0.1 APK bytes as v1.0.1 according to GitHub asset digests. See [release signing](docs/release-signing.md) for the verification procedure.
 
 - **SmartPrep:** choose a file size limit, optional exact dimensions and JPEG/WebP format; compare encodings and verify the result.
 - **Photo workflows:** combine grayscale, watermark, SmartPrep, numbered filenames and ZIP export; remember settings on the device.

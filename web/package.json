@@ -19,6 +19,6 @@
     "esbuild": "0.28.1"
   },
   "name": "prepmallow-android-workspace",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "license": "GPL-3.0-only"
 }

@@ -1,0 +1,5 @@
+• SmartPrep: prepare photos to a target size, format and exact dimensions.
+• Reusable photo workflows with grayscale, watermark, names and ZIP export.
+• Compare a file against a trusted SHA-256 checksum.
+• Refreshed home and task shortcuts.
+• Processing stays on your device; no Internet permission, ads or analytics.

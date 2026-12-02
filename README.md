@@ -7,6 +7,8 @@
   <p><a href="https://github.com/DeathOFive/PrepMallow/actions/workflows/v2-checks.yml"><img alt="Development checks" src="https://github.com/DeathOFive/PrepMallow/actions/workflows/v2-checks.yml/badge.svg?branch=main"></a> <a href="LICENSE"><img alt="GPL-3.0-only" src="https://img.shields.io/badge/License-GPL--3.0--only-blue"></a> <a href="https://github.com/DeathOFive/PrepMallow/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/DeathOFive/PrepMallow"></a></p>
 </div>
 
+**Original creator and upstream maintainer:** [Saaim Sohail (@DeathOFive)](https://github.com/DeathOFive). Copyright (C) 2026 Saaim Sohail and respective contributors. This is the canonical PrepMallow repository. Independent forks are welcome under GPL-3.0-only; see [NOTICE](NOTICE) and the [project branding policy](TRADEMARK.md) to distinguish unofficial builds from official releases.
+
 ## Built for the moment a website says “your file is too large”
 
 Need a JPEG under 200 KB at exactly 600 × 600 pixels? Need to combine document photos into a PDF or remove location metadata before sharing? PrepMallow brings the file preparation steps together in a local workspace.

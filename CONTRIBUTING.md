@@ -8,6 +8,10 @@ Search [open issues](https://github.com/DeathOFive/PrepMallow/issues) before ope
 
 Fork the repository, branch from current main, make a focused change, and open a pull request against main. Link the issue, explain user impact, include screenshots for UI changes, and state which tests actually ran. Keep unrelated formatting or generated artifacts out of the diff.
 
+## Maintainer review and attribution
+
+All proposed changes should go through a pull request for upstream maintainer review. Opening an issue, forking the repository, or contributing code does not confer repository write access, ownership, or authority to publish official releases. Contributors retain their respective copyrights and license their contributions under the applicable project license; no copyright assignment is implied. Preserve existing copyright and license notices. See [NOTICE](NOTICE) and [project branding guidance](TRADEMARK.md).
+
 ## Local checks
 
 Use Node.js 22.13+, Python 3.11+ and (for Android) JDK 17/21, Android SDK 36 and the checked-in Gradle wrapper. See [BUILDING.md](BUILDING.md).

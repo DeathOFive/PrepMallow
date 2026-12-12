@@ -1,3 +1,11 @@
+> 3.0.5 uses dark glass throughout and a longer opening sequence. See [launch notes](LAUNCH.md).
+
+> For 3.0.4 see [launch animation and home screen](LAUNCH.md).
+
+> 3.0.3 refreshes the Android interface. The offline pack, installation steps and limitations from 3.0.2 still apply. See [UI-REVIEW.md](UI-REVIEW.md).
+
+> For the 3.0.2 ARM64 preview read [PIE-OFFLINE.md](PIE-OFFLINE.md) first.
+
 <div align="center">
   <img src="fastlane/metadata/android/en-US/images/icon.png" width="112" height="112" alt="PrepMallow official app icon" />
   <h1>PrepMallow</h1>
@@ -37,7 +45,14 @@ Need a JPEG under 200 KB at exactly 600 × 600 pixels? Need to combine document 
 | File utilities | Watermark, batch rename, create and extract ZIPs, inspect file details and upload limits |
 | New in 2.0 | SmartPrep, reusable photo workflows, local SHA-256 comparison |
 
-The Android source bundles its workspace locally and requests no Internet permission. It has no accounts, advertising or analytics SDKs. The web tools process selected files in your browser; the separately hosted website may not have every Android feature.
+The release variant bundles its workspace locally and requests no Internet permission. The Pie preview includes optional online chat. See PIE-REVIEW.md. It has no accounts, advertising or analytics SDKs. The web tools process selected files in your browser; the separately hosted website may not have every Android feature.
+
+## PrepMallow 3.0 development
+
+The preview source adds PIE recommendations and English commands, local image OCR,
+sensitive-text checks, named workflow presets, and a desktop MCP adapter. See the
+[V3 implementation and test notes](docs/v3-review.md). The APK built with
+`assembleDebug` uses the separate `.piechat` application ID.
 
 ## PrepMallow 2.0
 

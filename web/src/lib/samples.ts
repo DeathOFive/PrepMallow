@@ -61,6 +61,8 @@ async function sampleScan() {
 }
 
 export async function sampleFiles(tool: Tool) {
+  if (tool.slug === "privacy-review") return [new File(["Contact sam@example.org for the schedule."], "sample-note.txt", { type: "text/plain" })];
+
   if (tool.slug === "compress-image") return [await samplePhoto("weekend-photo.png", 0, "image/png")];
   if (tool.slug === "open-zip") {
     const { sampleArchive } = await import("./archives");

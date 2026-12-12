@@ -14,6 +14,7 @@ import { defaultSettings, reusableSettings, type PageEdit, type Settings } from 
 import { renamePreview as plannedNames } from "../lib/file-tools";
 import type { RunResult } from "../lib/run-tool";
 import { PageOrganizer } from "./page-organizer";
+import { RecipeShelf } from "./recipe-shelf";
 import { Results } from "./results";
 import { ToolOptions } from "./tool-options";
 import { ArchiveList, BatchOrder, CropPreview, FolderPicker, MergeRanges, useArchiveSelection } from "./workspace-additions";
@@ -47,7 +48,7 @@ function startingSettings(slug: string): Settings {
   return { ...defaultSettings };
 }
 
-export function Workbench({ tool }: { tool: Tool }) {
+export function Workbench({ tool, intent }: { tool: Tool; intent?: Partial<Settings> }) {
   const { slug } = tool;
   const router = useRouter();
   const picker = useRef<HTMLInputElement>(null);
@@ -55,7 +56,7 @@ export function Workbench({ tool }: { tool: Tool }) {
   const resultsAnchor = useRef<HTMLDivElement>(null);
   const [interactive, setInteractive] = useState(false);
   const [entries, setEntries] = useState<Entry[]>([]);
-  const [settings, setSettings] = useState(() => startingSettings(slug));
+  const [settings, setSettings] = useState(() => ({ ...startingSettings(slug), ...intent }));
   const [pages, setPages] = useState<PageEdit[]>([]);
   const [loadingPages, setLoadingPages] = useState(false);
   const [pageError, setPageError] = useState("");
@@ -118,10 +119,10 @@ export function Workbench({ tool }: { tool: Tool }) {
       for (const key of reuse) {
         if (typeof parsed[key] === typeof restored[key]) Object.assign(restored, { [key]: parsed[key] });
       }
-      setSettings(restored);
+      setSettings({ ...restored, ...intent });
       setRemember(true);
     } catch { /* use defaults if stored settings cannot be read */ }
-  }, [reuse, slug]);
+  }, [reuse, slug, intent]);
 
   useEffect(() => {
     const paste = (event: ClipboardEvent) => {
@@ -333,6 +334,7 @@ export function Workbench({ tool }: { tool: Tool }) {
         <div className="work-label"><span className="step-badge">02</span><h2>Settings</h2></div>
         <fieldset className="option-fields" disabled={busy} aria-label="Output settings">
           <ToolOptions slug={slug} settings={settings} update={updateSettings} />
+          {slug === "photo-workflow" && <RecipeShelf settings={settings} update={updateSettings} />}
           {reuse && <label className="check-setting remember-setting">
             <input type="checkbox" checked={remember} onChange={(event) => { setRemember(event.target.checked); saveSettings(settings, event.target.checked); }} />
             <span>Remember settings on this device</span>

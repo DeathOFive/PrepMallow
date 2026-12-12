@@ -22,6 +22,11 @@ export async function runTool(slug: string, entries: Entry[], settings: Settings
     signal.throwIfAborted();
     const first = entries[0].file;
     switch (slug) {
+    case "image-ocr":
+        progress("Reading printed English on your device");
+        return singleResult(await (await import("./pie-ocr")).readImageText(first, signal));
+    case "privacy-review":
+        return singleResult(await (await import("./pie-review")).reviewFile(entries[0], settings, progress, signal));
     case "image-collage":
         return singleResult(await (await import("./extra-tools")).makeCollage(entries, settings, progress, signal));
     case "number-pdf":

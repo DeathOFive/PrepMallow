@@ -43,3 +43,25 @@ https://github.com/hoppergee/heic-to#development-guide.
 The source is provided to permit modification and rebuilding, including
 replacement of LGPL components. F-Droid-specific verification of packaged
 codecs is described in `FDROID.md`.
+
+## Version 3 offline OCR
+
+The Android workspace bundles the LSTM-only WebAssembly build of
+`tesseract.js-core@6.1.2` (Apache-2.0). Its source tag is
+`3d12e9b2d4e0e9e64bd0793e2c55b2d8f6404884`. Upstream documents the
+recursive submodules and the `build-with-docker.sh` build. Build-time
+npm integrity values are in the lockfile. The runtime loads only local
+worker, model and engine assets. [Engine source](https://github.com/naptha/tesseract.js-core/tree/v6.1.2)
+
+The English LSTM model is the `4.0.0_best_int` asset from
+`@tesseract.js-data/eng@1.0.0`. The package manifest declares MIT for the
+package. The build decompresses the weights at packaging time. The decoded
+model SHA-256 is `5dc5d8d640a212c9d6184921ba103b186f50e0fed9ee716c53e6b312b400d747`.
+The packaged WASM SHA-256 is `220e2e87551edccb85519796a170469f8ab2a8055216789e3b8b1ada18b7bc2b`.
+Review the training-data license chain and rebuild equivalence before any
+F-Droid submission. [Model distribution](https://github.com/naptha/tessdata)
+
+The OCR assets total about 8.2 MB before APK compression. A worker handles
+one image at a time and processes a raster of at most four megapixels.
+Decoded input images, the raster and the WASM heap also consume memory.
+Peak Android memory remains to be measured.

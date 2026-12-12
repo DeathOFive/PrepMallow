@@ -1,0 +1,26 @@
+name: Publish v3.0.5-preview
+on:
+  push:
+    branches: ["release/pie-3.0.5-preview"]
+    paths: [".github/workflows/publish-v3.0.5-preview.yml"]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'DeathOFive/PrepMallow'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Verify and publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/git/blobs/ffcaac2d05237ded37ff5e017eb242e3804f3a83" --jq '.content' | base64 -d > PrepMallow-Pie-3.0.5.apk
+          echo '15da2b64d9d2a40a8bc354098749893eb28bad15c47c28ac2c3a784090fd35cc  PrepMallow-Pie-3.0.5.apk' > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          unzip -tq PrepMallow-Pie-3.0.5.apk
+          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --verbose PrepMallow-Pie-3.0.5.apk
+          echo 'Android 10+ ARM64 preview with dark glass, a longer skippable intro and Pie assistance. Installs separately from stable PrepMallow using the review certificate. Internet permission supports optional model downloads and online chat. See PIE-OFFLINE.md and PIE-REVIEW.md for data handling and limitations. The APK uses a previously compiled workspace with updated UI assets. All 13 web tests passed. A clean Gradle build and physical phone testing remain unverified.' > notes.md
+          gh release create 'v3.0.5-preview' 'PrepMallow-Pie-3.0.5.apk' SHA256SUMS --target "$GITHUB_SHA" --title 'PrepMallow Pie 3.0.5 Preview' --notes-file notes.md --prerelease --latest=false

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { build } from "esbuild";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -63,9 +64,19 @@ for (const name of ["cmaps", "iccs", "standard_fonts", "wasm"]) {
 copyFileSync(path.join(pdf, "legacy/build/pdf.worker.min.mjs"), path.join(pdfAssets, "pdf.worker.min.js"));
 copyFileSync(path.join(here, "public/icon.png"), path.join(output, "icon.png"));
 
+for(const file of ["launch.js","launch.css"])copyFileSync(path.join(here,"public",file),path.join(output,file));
+const ocr = path.join(output, "ocr");
+mkdirSync(ocr);
+for (const asset of ["tesseract-core-lstm.js", "tesseract-core-lstm.wasm"]) {
+  copyFileSync(path.join(packages, "tesseract.js-core", asset), path.join(ocr, asset));
+}
+copyFileSync(path.join(here, "public/ocr-worker.js"), path.join(ocr, "ocr-worker.js"));
+const english = path.join(packages, "@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz");
+writeFileSync(path.join(ocr, "eng.traineddata"), gunzipSync(readFileSync(english)));
+
 const licenses = path.join(output, "licenses");
 mkdirSync(licenses);
-const libraryNames = ["react", "react-dom", "scheduler", "lucide-react", "pdf-lib", "@pdf-lib/standard-fonts",
+const libraryNames = ["tesseract.js-core", "@tesseract.js-data/eng", "react", "react-dom", "scheduler", "lucide-react", "pdf-lib", "@pdf-lib/standard-fonts",
   "@pdf-lib/upng", "pako", "tslib", "pdfjs-dist", "heic-to", "fflate",
   "@fontsource-variable/dm-sans", "@fontsource-variable/manrope", "@fontsource-variable/fraunces"];
 const notices = libraryNames.map(name => {
@@ -86,13 +97,16 @@ writeFileSync(path.join(output, "index.html"), `<!doctype html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f9f8f4">
+  <meta name="theme-color" content="#0d0d16">
+  <meta name="color-scheme" content="dark">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' blob: data:; connect-src 'self'; worker-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'">
   <title>PrepMallow</title>
   <link rel="stylesheet" href="${assetPath(metadata.cssBundle)}">
+  <link rel="stylesheet" href="launch.css">
 </head>
 <body>
   <div id="prepmallow-app"><p class="app-loading" role="status">Opening PrepMallow…</p></div>
+  <script src="launch.js"></script>
   <script type="module" src="${assetPath(entry)}"></script>
 </body>
 </html>

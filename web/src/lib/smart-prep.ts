@@ -8,6 +8,18 @@ import { fileSize, integer, MAX_EDGE, MAX_PIXELS, stemOf, type Output } from "./
 import type { ImageType, Settings } from "./settings";
 import { searchImage } from "./smart-search";
 
+// Compare the same five native-resolution patches in every encoder candidate.
+function samples(source: CanvasImageSource, width: number, height: number) {
+    const w = Math.min(32, width), h = Math.min(32, height);
+    const { context, canvas } = makeCanvas(w * 5, h);
+    try {
+        const positions = [[.15, .15], [.85, .15], [.5, .5], [.15, .85], [.85, .85]];
+        positions.forEach(([x, y], i) => context.drawImage(source, Math.round(x * (width-w)),
+            Math.round(y * (height-h)), w, h, i*w, 0, w, h));
+        return context.getImageData(0, 0, w*5, h).data;
+    } finally { canvas.width = canvas.height = 1; }
+}
+
 export async function prepareImage(file: File, settings: Settings, signal: AbortSignal, workflow = false): Promise<Output> {
     const limit = integer(settings.target, "Maximum size", 5, 25000) * 1000;
     const hasWidth = Boolean(settings.compressWidth.trim());
@@ -43,7 +55,18 @@ export async function prepareImage(file: File, settings: Settings, signal: Abort
                     canvas.width = canvas.height = 1;
                     throw error;
                 }
+                let reference: Uint8ClampedArray | undefined;
                 return {
+                    async score(blob: Blob) {
+                        reference ??= samples(canvas, w, h);
+                        const candidate = await decodeImage(new File([blob], "candidate", { type: blob.type }));
+                        try {
+                            const actual = samples(candidate.source, w, h);
+                            let sum = 0;
+                            for (let i = 0; i < actual.length; i++) sum += (actual[i] - reference[i]) ** 2;
+                            return sum / actual.length;
+                        } finally { candidate.close(); }
+                    },
                     async encode(format: ImageType, quality: number) {
                         try { return await encode(canvas, format, quality); }
                         catch (error) {

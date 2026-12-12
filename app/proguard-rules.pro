@@ -7,3 +7,4 @@
 -keepclassmembers class com.saaimsohail.prepmallow.MainActivity$AndroidBridge {
     @android.webkit.JavascriptInterface public <methods>;
 }
+-keep class com.saaimsohail.prepmallow.PieModel { native <methods>; }

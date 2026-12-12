@@ -21,7 +21,7 @@ jobs:
         working-directory: web
       - run: npm test && npm run build
         working-directory: web
-      - run: python -m pip install Pillow
+      - run: python -m pip install -r cli/requirements-mcp.txt
       - run: python -m unittest discover -s cli -p "test_*.py"
   rust-and-android:
     runs-on: ubuntu-latest
@@ -52,7 +52,7 @@ jobs:
         run: |
           bash scripts/check-apk.sh app/build/outputs/apk/release/app-release-unsigned.apk
           mkdir -p candidate-wasm
-          cp app/build/outputs/apk/release/app-release-unsigned.apk candidate-wasm/PrepMallow-2.0.0-wasm-unsigned.apk
+          cp app/build/outputs/apk/release/app-release-unsigned.apk candidate-wasm/PrepMallow-3.0.5-wasm-unsigned.apk
           (cd candidate-wasm && sha256sum *.apk > SHA256SUMS)
       - name: Build default release and installable debug candidate
         run: ./gradlew --no-daemon assembleRelease lintRelease assembleDebug
@@ -60,16 +60,16 @@ jobs:
         run: |
           bash scripts/check-apk.sh app/build/outputs/apk/release/app-release-unsigned.apk
           mkdir -p candidate
-          cp app/build/outputs/apk/release/app-release-unsigned.apk candidate/PrepMallow-2.0.0-unsigned.apk
-          cp app/build/outputs/apk/debug/app-debug.apk candidate/PrepMallow-2.0.0-preview-debug.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify candidate/PrepMallow-2.0.0-preview-debug.apk
-          bash scripts/check-apk.sh candidate/PrepMallow-2.0.0-preview-debug.apk com.saaimsohail.prepmallow.mobile.preview 2.0.0-preview
+          cp app/build/outputs/apk/release/app-release-unsigned.apk candidate/PrepMallow-3.0.5-unsigned.apk
+          cp app/build/outputs/apk/debug/app-debug.apk candidate/PrepMallow-3.0.5-preview-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify candidate/PrepMallow-3.0.5-preview-debug.apk
+          bash scripts/check-apk.sh candidate/PrepMallow-3.0.5-preview-debug.apk com.saaimsohail.prepmallow.mobile.piechat 3.0.5-preview
           printf 'Build checkout: %s\nUnsigned release and debug-signed preview; NOT official distribution APKs.\n' "$(git rev-parse HEAD)" > candidate/BUILD-INFO.txt
           cp candidate/BUILD-INFO.txt candidate-wasm/BUILD-INFO.txt
           (cd candidate && sha256sum *.apk > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
-          name: PrepMallow-2.0.0-android-candidates
+          name: PrepMallow-3.0.5-android-candidates
           path: |
             candidate/
             candidate-wasm/

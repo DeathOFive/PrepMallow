@@ -34,7 +34,8 @@ const result = await build({
   chunkNames: "chunks/[name]-[hash]",
   entryNames: "[name]-[hash]",
   define: { "process.env.NODE_ENV": '"production"' },
-  external: ["node:*"],
+  // The launcher icon is copied beside the compiled CSS below.
+  external: ["node:*", "icon.png"],
   plugins: [{
     name: "optional-rust-kernel",
     setup(builder) {

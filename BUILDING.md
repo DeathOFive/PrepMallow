@@ -48,7 +48,7 @@ app. Ordinary file-processing code is in `web/src/lib/`.
 ## Signing and versioning
 
 The stable application ID is `com.saaimsohail.prepmallow.mobile`.
-The 2.0.0 release candidate declares version name `2.0.0` and version code `3`, following the historical v1.0.1 configuration (code 2). Confirm the previous distributed APK version code before upgrading.
+The 3.0.0 development source declares version code 4, following 2.0.0/code 3. The debug variant appends `.preview` to the package and `-preview` to the version.
 The older `v1.0.1` tag predates source publication and contains documentation
 only; use the current source commit rather than that old tag to build.
 

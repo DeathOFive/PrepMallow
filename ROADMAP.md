@@ -27,3 +27,10 @@ Priorities are open to contributor input:
 - F-Droid packaging review; do not claim approval until accepted.
 
 Read [architecture](docs/architecture.md), [contribution guide](CONTRIBUTING.md) and [release checklist](docs/v2-release.md). All proposals must preserve offline processing and respect resource limits.
+
+## 3.0 private development build
+
+PIE commands and file recommendations, offline English OCR, privacy pattern
+checks, named workflow recipes, the local MCP adapter, PIE label translations
+and a repeatable grayscale parity benchmark are available for review. See the
+[V3 build notes, limits and device checks](docs/v3-review.md).

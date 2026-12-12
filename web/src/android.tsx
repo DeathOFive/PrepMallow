@@ -1,9 +1,12 @@
 /* Copyright (C) 2026 Saaim Sohail
  * SPDX-License-Identifier: GPL-3.0-only
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Archive, ArrowDownToLine, ArrowLeft, ArrowRight, Bookmark, ChevronRight, FileCheck, FileImage, FilePlus, FileText, FolderOpen, ImageIcon, Search, ShieldCheck, X } from "lucide-react";
+import { PiePanel } from "./components/pie-panel";
+import type { Settings } from "./lib/settings";
+import "./app/pie.css";
 import { Workbench } from "./components/workbench";
 import { RoutingContext } from "./router";
 import { android, chooseFiles, watchSharedFiles, type Selection } from "./android-bridge";
@@ -15,6 +18,7 @@ import "./app/workspace.css";
 import "./app/android.css";
 import "./app/android-motion.css";
 import "./app/v2.css";
+import "./app/glass.css";
 
 const filters = ["All tools", "Images", "PDF", "File utilities", "Saved"] as const;
 type Filter = typeof filters[number];
@@ -56,7 +60,11 @@ function ToolRow({ tool, saved }: { tool: Tool; saved: boolean }) {
   </button>;
 }
 
-function Home({ favorites, importFiles }: { favorites: string[]; importFiles: (selection: Selection) => void }) {
+function Home({ favorites, start, importFiles }: { favorites: string[]; start: (plan: { slug: string; settings: Partial<Settings> }) => void; importFiles: (selection: Selection) => void }) {
+  const [language, setLanguage] = useState<"en" | "es" | "ur">(() => {
+    const saved = localGet("pie-language");
+    return saved === "ur" || saved === "es" ? saved : "en";
+  });
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("All tools");
   const [picking, setPicking] = useState(false);
@@ -66,7 +74,9 @@ function Home({ favorites, importFiles }: { favorites: string[]; importFiles: (s
     (!search || search.split(/\s+/).every(word => [tool.title, tool.short, tool.group, tool.description].join(" ").toLowerCase().includes(word))));
   const groups = ["Images", "PDF", "File utilities"] as Group[];
 
+  const homePicker = useRef<HTMLInputElement>(null);
   async function openFiles() {
+    if (!android) { homePicker.current?.click(); return; }
     setPicking(true);
     try { importFiles(await chooseFiles("any", true)); }
     finally { setPicking(false); }
@@ -75,9 +85,10 @@ function Home({ favorites, importFiles }: { favorites: string[]; importFiles: (s
   return <div className="app-wrap app-home">
     <section className="app-intro" aria-label="Open files">
       <div>
-        <span className="pm-v2-kicker">PREPMALLOW 2.0</span>
-        <h1>Ready for your<br />next upload.</h1>
-        <p>Prepare, verify and share files. Everything stays on your device.</p>
+        <span className="pm-v2-kicker">PREPMALLOW</span>
+        <h1>Your files,<br />ready to go.</h1>
+        <p>Private by default.</p>
+        <input type="file" multiple hidden ref={homePicker} onChange={e => { importFiles({ files: Array.from(e.target.files || []), warnings: [] }); e.target.value = ""; }} />
         <button className="app-open" type="button" disabled={picking} onClick={openFiles}>
           <FolderOpen size={18} /> {picking ? "Opening files…" : "Choose files"} <ArrowRight size={17} />
         </button>
@@ -88,6 +99,17 @@ function Home({ favorites, importFiles }: { favorites: string[]; importFiles: (s
         <span className="app-art-sheet archive"><Archive size={26} /></span>
       </div>
     </section>
+    {!search && filter === "All tools" && <section className="app-quick" aria-labelledby="quick-title">
+      <h2 id="quick-title">Quick tools</h2>
+      <div className="app-quick-grid">{quickTools.map(slug => {
+        const tool = toolBySlug(slug)!;
+        const Icon = quickIcons[slug as keyof typeof quickIcons];
+        return <button type="button" key={slug} className="app-quick-card" aria-label={tool.title} onClick={() => navigate("/tools/" + slug)}>
+          <Icon size={22} /><strong>{["SmartPrep","Workflow","To PDF","Verify"][quickTools.indexOf(slug)]}</strong>
+        </button>;
+      })}</div>
+    </section>}
+    <PiePanel open={start} language={language} />
     <div className="app-search">
       <Search size={20} aria-hidden="true" />
       <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search tools" aria-label="Search tools" />
@@ -98,16 +120,6 @@ function Home({ favorites, importFiles }: { favorites: string[]; importFiles: (s
         {item === "Saved" && <Bookmark size={15} />}{item === "File utilities" ? "Files" : item}
       </button>)}
     </div>
-    {!search && filter === "All tools" && <section className="app-quick" aria-labelledby="quick-title">
-      <h2 id="quick-title">Start with a task</h2>
-      <div className="app-quick-grid">{quickTools.map(slug => {
-        const tool = toolBySlug(slug)!;
-        const Icon = quickIcons[slug as keyof typeof quickIcons];
-        return <button type="button" key={slug} className="app-quick-card" onClick={() => navigate("/tools/" + slug)}>
-          <Icon size={22} /><strong>{tool.title}</strong>
-        </button>;
-      })}</div>
-    </section>}
     {groups.map(group => {
       const list = matches.filter(tool => tool.group === group);
       return list.length > 0 && <section className="app-tool-group" key={group} aria-label={group}>
@@ -116,6 +128,9 @@ function Home({ favorites, importFiles }: { favorites: string[]; importFiles: (s
       </section>;
     })}
     {matches.length === 0 && <p className="app-empty">{!search && filter === "Saved" ? "Tap the bookmark in any tool to save it here." : "No tools match your search."}</p>}
+    <label className="pie-language">Pie language <select value={language} onChange={e => {
+      const value = e.target.value as typeof language; setLanguage(value); localSet("pie-language", value);
+    }}><option value="en">English</option><option value="ur">اردو</option><option value="es">Español</option></select></label>
   </div>;
 }
 
@@ -123,7 +138,7 @@ function Privacy() {
   return <section className="app-wrap app-privacy">
     <span className="app-tool-icon image"><ShieldCheck size={24} /></span>
     <h1>File privacy</h1>
-    <p>PrepMallow works offline. The app has no ads, analytics, accounts or internet permission.</p>
+    <p>File processing stays offline. Optional Qwen chat uses the internet and sends your questions, up to two recent online exchanges and tool guidance to OpenRouter and its model provider. Selected files are never attached. Avoid typing private information.</p>
     <h2>Choosing files</h2>
     <p>Android gives PrepMallow access to the files or folder you select. Processing happens on your device. Your original files stay in place.</p>
     <h2>Saving and sharing</h2>
@@ -134,6 +149,7 @@ function Privacy() {
 }
 
 function WorkspaceApp() {
+  const [intent, setIntent] = useState<{ slug: string; settings: Partial<Settings> }>();
   const [route, setRoute] = useState(initialRoute);
   const [favorites, setFavorites] = useState(storedFavorites);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -142,6 +158,7 @@ function WorkspaceApp() {
   const privacy = route === "/privacy";
 
   const importFiles = useCallback((selection: Selection) => {
+    setIntent(undefined);
     setWarnings(selection.warnings);
     if (!selection.files.length) return;
     const slug = sharedTool(selection.files);
@@ -151,7 +168,7 @@ function WorkspaceApp() {
   }, []);
 
   useEffect(() => {
-    const change = () => setRoute(initialRoute());
+    const change = () => { const next = initialRoute(); setRoute(next); setIntent(current => next === "/tools/" + current?.slug ? current : undefined); };
     addEventListener("hashchange", change);
     const unwatch = watchSharedFiles(importFiles);
     window.prepmallowHandleBack = () => {
@@ -189,7 +206,7 @@ function WorkspaceApp() {
         {tool ? <button className={"app-icon-button app-bookmark" + (favorites.includes(tool.slug) ? " is-saved" : "")}
           aria-label={favorites.includes(tool.slug) ? "Remove from saved tools" : "Save tool"} aria-pressed={favorites.includes(tool.slug)}
           type="button" onClick={() => toggleFavorite(tool.slug)}><Bookmark size={21} fill={favorites.includes(tool.slug) ? "currentColor" : "none"} /></button>
-          : !privacy && <button className="app-privacy-link" type="button" onClick={() => navigate("/privacy")}><ShieldCheck size={17} /> Offline</button>}
+          : !privacy && <button className="app-privacy-link" type="button" onClick={() => navigate("/privacy")}><ShieldCheck size={17} /> Privacy</button>}
       </div>
     </header>
     <main id="main">
@@ -202,12 +219,12 @@ function WorkspaceApp() {
           <h1>{tool.title}</h1>
           <p>{tool.description.replace("in your browser", "on your phone")}</p>
         </div>
-        <Workbench key={tool.slug + ":" + importVersion} tool={tool} />
+        <Workbench key={tool.slug + ":" + importVersion} tool={tool} intent={intent?.slug === tool.slug ? intent.settings : undefined} />
         <section className="app-tool-group app-related" aria-label="Related tools">
           <h2>Related tools</h2>
           <div className="app-tool-list">{relatedTools(tool, tools).map(item => <ToolRow key={item.slug} tool={item} saved={favorites.includes(item.slug)} />)}</div>
         </section>
-      </div> : privacy ? <Privacy /> : <Home favorites={favorites} importFiles={importFiles} />}
+      </div> : privacy ? <Privacy /> : <Home start={plan => { setIntent(plan); navigate("/tools/" + plan.slug); }} favorites={favorites} importFiles={importFiles} />}
     </main>
   </RoutingContext.Provider>;
 }

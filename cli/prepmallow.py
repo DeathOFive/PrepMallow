@@ -36,6 +36,22 @@ def execute(args):
             raise ValueError("Expected a 64-character hexadecimal SHA-256.")
         actual = digest(path)
         return {"name": path.name, "sha256": actual, "match": hmac.compare_digest(actual, expected)}
+    if args.command == "verify-signer":
+        expected = args.sha256.replace(":", "").lower()
+        if not re.fullmatch(r"[a-f0-9]{64}", expected):
+            raise ValueError("Expected a SHA-256 signing certificate fingerprint.")
+        tool = shutil.which("apksigner")
+        if not tool:
+            raise ValueError("Add Android SDK build-tools apksigner to PATH.")
+        result = subprocess.run([tool, "verify", "--verbose", "--print-certs", str(path)],
+                                capture_output=True, text=True, timeout=90, check=False)
+        if result.returncode:
+            raise ValueError("APK signature verification failed.")
+        fingerprints = re.findall(r"^Signer #\d+ certificate SHA-256 digest: ([a-fA-F0-9]{64})$", result.stdout, re.M)
+        if not fingerprints:
+            raise ValueError("No verified signer fingerprints were returned.")
+        signers = sorted({value.lower() for value in fingerprints})
+        return {"name": path.name, "signers": signers, "match": signers == [expected]}
     if args.command == "prepare":
         try:
             from prepare import prepare
@@ -62,10 +78,10 @@ def execute(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    for command in ("inspect", "verify", "ocr", "prepare"):
+    for command in ("inspect", "verify", "verify-signer", "ocr", "prepare"):
         p = sub.add_parser(command)
         p.add_argument("file")
-        if command == "verify":
+        if command in {"verify", "verify-signer"}:
             p.add_argument("--sha256", required=True)
         elif command == "prepare":
             p.add_argument("--output", required=True)
@@ -78,7 +94,7 @@ def main(argv=None):
     try:
         result = execute(args)
         print(json.dumps({"ok": True, "result": result}, ensure_ascii=True))
-        return 2 if args.command == "verify" and not result["match"] else 0
+        return 2 if args.command in {"verify", "verify-signer"} and not result["match"] else 0
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
         print(json.dumps({"ok": False, "error": str(error)}, ensure_ascii=True))
         return 1

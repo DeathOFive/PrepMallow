@@ -4,7 +4,7 @@ let kernel;
 let initialization;
 export function initializeKernel() {
     initialization ??= (async () => {
-        if (!bytes) return;
+        if (!bytes) return false;
         try {
             const { instance } = await WebAssembly.instantiate(bytes);
             const k = instance.exports;
@@ -12,6 +12,7 @@ export function initializeKernel() {
             const pointer = k.buffer_ptr();
             if (pointer < 0 || pointer + 65536 > k.memory.buffer.byteLength) return;
             kernel = k;
+            return true;
         } catch { /* always retain the JS implementation */ }
     })();
     return initialization;

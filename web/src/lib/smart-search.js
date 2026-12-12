@@ -16,7 +16,7 @@ export async function searchImage({ width, height, limit, formats, exact, render
         let smallest = Infinity;
         try {
             for (const quality of qualities) {
-                let winner;
+                const candidates = [];
                 for (const format of supported) {
                     signal.throwIfAborted();
                     const blob = await encoder.encode(format, quality);
@@ -26,9 +26,18 @@ export async function searchImage({ width, height, limit, formats, exact, render
                         continue;
                     }
                     smallest = Math.min(smallest, blob.size);
-                    if (blob.size <= limit && (!winner || blob.size < winner.blob.size)) winner = { blob, format, quality, width, height };
+                    if (blob.size <= limit) candidates.push({ blob, format, quality, width, height });
                 }
-                if (winner) return winner;
+                if (candidates.length) {
+                    if (candidates.length > 1 && encoder.score) {
+                        for (const candidate of candidates) {
+                            signal.throwIfAborted();
+                            candidate.error = await encoder.score(candidate.blob);
+                        }
+                    }
+                    candidates.sort((a, b) => (a.error ?? 0) - (b.error ?? 0) || a.blob.size - b.blob.size);
+                    return candidates[0];
+                }
                 if (!supported.size) throw new Error("No requested image encoder is available on this device.");
             }
         } finally {

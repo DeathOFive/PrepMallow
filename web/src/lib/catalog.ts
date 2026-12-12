@@ -21,6 +21,24 @@ export type Tool = {
 
 const newTools: Tool[] = [
     {
+        slug: "image-ocr", group: "Images", title: "Read text from an image",
+        short: "Copy printed English text from a photo or screenshot.",
+        seoTitle: "Offline Image OCR", description: "Read printed English using the bundled OCR model. Review, copy or save the recognized text.",
+        intake: "image", action: "Read text", single: true,
+        steps: ["Choose an image.", "Run offline recognition.", "Review and save the text."],
+        faq: ["Which language is included?", "The bundled model reads printed English."],
+        related: ["privacy-review", "extract-pdf-text"],
+    },
+    {
+        slug: "privacy-review", group: "File utilities", title: "Review sensitive information",
+        short: "Find likely personal details before sharing a file.",
+        seoTitle: "Local File Privacy Review", description: "Check text, selectable PDF text or English text in images for email addresses, Pakistani CNIC patterns and possible payment card numbers. Only counts appear in the report.",
+        intake: "any", action: "Review file", single: true,
+        steps: ["Choose a text file, PDF or image.", "Run the local check.", "Review matches before sharing."],
+        faq: ["Does this redact my file?", "This check reports patterns. It can miss information and does not redact your file."],
+        related: ["remove-image-metadata", "image-ocr", "extract-pdf-text"],
+    },
+    {
         slug: "photo-workflow", group: "Images", title: "Photo workflows",
         short: "Prepare, rename and package photos in one run.",
         seoTitle: "Batch Photo Preparation Workflow",

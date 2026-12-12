@@ -12,7 +12,7 @@ Include affected release/commit, platform, steps using synthetic files, expected
 
 ## Security design
 
-The Android app bundles local resources, disables network loads and requests no Internet permission. System file pickers provide scoped access; exports are explicit. Treat every input and decoded document as untrusted. See [architecture](docs/architecture.md). Report regressions in origin isolation, archive traversal, memory exhaustion, unsafe imports/exports, metadata handling and dependency vulnerabilities.
+The release variant bundles local resources, disables network loads and requests no Internet permission. The Pie debug variant adds INTERNET for optional Qwen chat as documented in PIE-REVIEW.md. System file pickers provide scoped access; exports are explicit. Treat every input and decoded document as untrusted. See [architecture](docs/architecture.md). Report regressions in origin isolation, archive traversal, memory exhaustion, unsafe imports/exports, metadata handling and dependency vulnerabilities.
 
 ## Download authenticity
 

@@ -1,0 +1,26 @@
+.pie-panel { margin-block: 1.35rem; padding: clamp(1rem, 4vw, 1.6rem); border-radius: 18px; color: #272038; background: #eee7f5; }
+.pie-panel h2 { margin: 0 0 .8rem; font-size: 1.25rem; }
+.pie-panel label { display: block; font-weight: 650; margin-bottom: .35rem; }
+.pie-panel form { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .65rem; }
+.pie-panel form input, .pie-recipes input, .pie-recipes select { min-width: 0; padding: .7rem; border-radius: .6rem; border: 1px solid #91859c; background: white; color: #272038; font: inherit; }
+.pie-panel form input { flex: 1 1 12rem; }
+.pie-panel form button, .pie-recipes button { border: 0; padding: .55rem .9rem; border-radius: .6rem; background: #272038; color: white; font: inherit; cursor: pointer; }
+.pie-panel button, .pie-recipes button, .pie-language select { min-height: 44px; }
+.pie-panel button:disabled, .pie-recipes button:disabled { opacity: .6; }
+.pie-suggestion { margin-top: .7rem; border-top: 1px solid #d5c9df; padding-top: .85rem; }
+.pie-suggestion p { margin: .35rem 0 .75rem; }
+.pie-recipes { display: grid; gap: .5rem; margin: .75rem 0; }
+.pie-recipes div { display: flex; flex-wrap: wrap; gap: .4rem; }
+.pie-language { display: flex; align-items: center; justify-content: flex-end; gap: .6rem; font-size: .85rem; }
+.pie-language select { font: inherit; }
+.pie-bar {display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.pie-bar button,.pie-log button {background:#fff;color:#493080;border:none;border-radius:12px;padding:8px 12px;font:inherit;font-size:.9rem;font-weight:650}
+.pie-log {max-height:min(45vh,360px);overflow:auto;overflow-wrap:anywhere}
+.pie-log>div {margin:0 0 12px;padding:12px;background:#faf8fc;border-radius:12px}
+.pie-log p {white-space:pre-wrap;line-height:1.45;margin:.4em 0}
+.pie-log button {background:#493080;color:white;max-width:100%;white-space:normal}
+.pie-panel form input {font-size:16px;width:100%}
+.pie-panel small[role=status] {display:block;font-size:.82rem;line-height:1.4;margin:.5rem 0 .8rem;color:#564568}
+.pie-log details {margin-top:.6rem;font-size:.94rem}
+.pie-log summary {cursor:pointer;color:#493080;font-weight:650;padding:6px 0}
+.pie-bar button[hidden] {display:none}

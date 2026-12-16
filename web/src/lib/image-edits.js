@@ -103,6 +103,24 @@ async function bestUnderLimit(canvas, format, limit, lowestQuality, signal) {
 
 async function compressImage(file, source, settings, signal) {
     const limit = integer(settings.target, "Maximum size", 5, 25000) * 1000;
+    // A PNG choice is a hard constraint. Changing quality or shrinking pixels
+    // to reach a byte limit would violate a request for lossless preparation.
+    if (settings.format === "image/png") {
+        const {width,height}=source;
+        checkDimensions(width,height);
+        if (settings.compressWidth || settings.compressHeight)
+            throw new Error("Clear the dimensions for a full-size PNG, or use Resize images to change the pixels.");
+        const {canvas,context}=makeCanvas(width,height);
+        try {
+            context.drawImage(source.source,0,0);
+            const blob=await encodeCanvas(canvas,"image/png");
+            signal.throwIfAborted();
+            if(blob.size>limit) throw new Error("The full-size PNG needs "+Math.ceil(blob.size/1000)+" KB. Raise the limit or choose lossy JPEG or WebP.");
+            const result=imageResult(file,blob,"image/png",width,height,"-lossless");
+            result.facts=[["Format","PNG"],["Size limit",settings.target+" KB"],["Dimensions","Unchanged"]];
+            return result;
+        } finally { canvas.width=canvas.height=1; }
+    }
     const format = settings.format === "image/webp" ? "image/webp" : "image/jpeg";
     const hasWidth = Boolean(settings.compressWidth.trim());
     const hasHeight = Boolean(settings.compressHeight.trim());

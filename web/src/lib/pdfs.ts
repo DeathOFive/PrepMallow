@@ -7,8 +7,6 @@ import { makeCanvas } from "./images";
 import { safeName, stemOf, type Output } from "./file-utils";
 import type { PageEdit, Settings } from "./settings";
 
-export const MAX_ORGANIZE_PAGES = 100;
-
 export async function loadPdf(file: File): Promise<PDFDocument> {
   const { PDFDocument } = await import("pdf-lib");
   try {
@@ -27,24 +25,38 @@ function outputPdfName(input: string, fallback: string) {
 }
 
 export async function savePdf(pdf: PDFDocument) {
-  return new Blob([Uint8Array.from(await pdf.save())], { type: "application/pdf" });
+  const bytes = await pdf.save();
+  return new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/pdf" });
 }
 
-export async function organizePdf(file: File, pages: PageEdit[], settings: Settings): Promise<Output> {
+// One copy operation per source lets pdf-lib reuse fonts, images and other shared objects.
+export async function appendPages(output: PDFDocument, source: PDFDocument, indices: number[],
+    signal: AbortSignal, edits?: PageEdit[]) {
+  signal.throwIfAborted();
+  const { degrees } = await import("pdf-lib");
+  const copies = await output.copyPages(source, indices);
+  for (const [i, page] of copies.entries()) {
+    if (i % 64 === 0) {
+      await new Promise(resolve => setTimeout(resolve, 0));
+      signal.throwIfAborted();
+    }
+    const angle = edits?.[i]?.rotation;
+    if (angle) page.setRotation(degrees(((page.getRotation().angle + angle) % 360 + 360) % 360));
+    output.addPage(page);
+  }
+}
+
+export async function organizePdf(file: File, pages: PageEdit[], settings: Settings, signal: AbortSignal): Promise<Output> {
   const kept = pages.filter((page) => page.keep);
   if (!kept.length) throw new Error("Keep at least one page to save a PDF.");
-  const { PDFDocument, degrees } = await import("pdf-lib");
+  const { PDFDocument } = await import("pdf-lib");
   const source = await loadPdf(file);
   const pdf = await PDFDocument.create();
-  const copies = await pdf.copyPages(source, kept.map((page) => page.index));
-  copies.forEach((page, i) => {
-    page.setRotation(degrees(((page.getRotation().angle + kept[i].rotation) % 360 + 360) % 360));
-    pdf.addPage(page);
-  });
+  await appendPages(pdf, source, kept.map(page => page.index), signal, kept);
   return { name: outputPdfName(settings.filename, stemOf(file) + "-pages"), blob: await savePdf(pdf), detail: kept.length + " pages" };
 }
 
-export async function withPdf<T>(file: File, signal: AbortSignal, process: (pdf: PDFDocumentProxy) => Promise<T>): Promise<T> {
+export async function withPdf<T>(file: File, signal: AbortSignal, process: (pdf: PDFDocumentProxy) => Promise<T>, password?: string): Promise<T> {
     const { GlobalWorkerOptions, getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
     const assetRoot = document.getElementById("prepmallow-app")?.dataset.assetRoot;
     if (!assetRoot) throw new Error("PDF resources could not be located. Reload the page and try again.");
@@ -53,7 +65,7 @@ export async function withPdf<T>(file: File, signal: AbortSignal, process: (pdf:
     const data = new Uint8Array(await file.arrayBuffer());
     signal.throwIfAborted();
     const task = getDocument({
-        data,
+        data, password,
         cMapUrl: new URL("cmaps/", resources).href,
         cMapPacked: true,
         standardFontDataUrl: new URL("standard_fonts/", resources).href,
@@ -75,7 +87,7 @@ export async function withPdf<T>(file: File, signal: AbortSignal, process: (pdf:
             pdf = await task.promise;
         } catch {
             signal.throwIfAborted();
-            throw new Error("Could not open " + file.name + ". Choose a complete, password-free PDF.");
+            throw new Error(password ? "Check the PDF password and try again." : "Could not open " + file.name + ". Choose a complete, password-free PDF.");
         }
         signal.throwIfAborted();
         return await process(pdf);
@@ -108,21 +120,16 @@ export async function rasterPage(page: PDFPageProxy, dpi: number, maxEdge: numbe
     }
 }
 
-export async function pageThumbnails(file: File, emit: (index: number, image: string) => void, signal: AbortSignal) {
-  return withPdf(file, signal, async pdf => {
-    for (let index = 0; index < Math.min(pdf.numPages, MAX_ORGANIZE_PAGES); index++) {
-      signal.throwIfAborted();
-      const page = await pdf.getPage(index + 1);
-      let canvas: HTMLCanvasElement | undefined;
-      try {
-        ({ canvas } = await rasterPage(page, 72, 180, signal));
-        emit(index, canvas.toDataURL("image/jpeg", .66));
-      } catch {
-        signal.throwIfAborted();
-      } finally {
-        if (canvas) canvas.width = 1;
-        page.cleanup();
-      }
-    }
-  });
+export async function pageThumbnail(pdf: PDFDocumentProxy, index: number, signal: AbortSignal) {
+  signal.throwIfAborted();
+  const page = await pdf.getPage(index + 1);
+  let canvas: HTMLCanvasElement | undefined;
+  try {
+    ({ canvas } = await rasterPage(page, 72, 216, signal));
+    signal.throwIfAborted();
+    return canvas.toDataURL("image/jpeg", .71);
+  } finally {
+    if (canvas) canvas.width = 1;
+    page.cleanup();
+  }
 }

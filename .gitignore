@@ -20,3 +20,7 @@ keystore.properties
 # Release binaries are distributed separately
 *.apk
 *.aab
+# Preview signing inputs must never enter a public tree.
+*.pass
+*.pem
+*.key

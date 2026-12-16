@@ -4,7 +4,7 @@
 import { MAX_TOTAL_BYTES as maxBatchBytes, safeName, stemOf, pageSelection, integer } from "./file-utils";
 import { boundedDimensions as fitLimits, decodeImage, encode as encodeCanvas, extension, imageType as imageFormat, makeCanvas } from "./images";
 import { drawSource, drawWatermark } from "./image-edits";
-import { loadPdf, rasterPage, savePdf, withPdf } from "./pdfs";
+import { appendPages, loadPdf, rasterPage, savePdf, withPdf } from "./pdfs";
 
 const maxParts = 40;
 const pdfLib = () => import("pdf-lib");
@@ -129,14 +129,11 @@ export async function mergePdfs(entries, settings, progress, signal) {
         if (!selected.length) throw new Error(file.name + " has no pages to merge.");
         const count = output.getPageCount();
         const insertBlank = settings.startOnOddPage && count % 2 !== 0;
-        if (count + selected.length + Number(insertBlank) > 500) {
-            throw new Error("Merge up to 500 pages per PDF. Choose fewer pages or smaller batches.");
-        }
         if (insertBlank) {
             const last = output.getPage(count - 1);
             output.addPage([last.getWidth(), last.getHeight()]).setRotation(last.getRotation());
         }
-        for (const page of await output.copyPages(source, selected)) output.addPage(page);
+        await appendPages(output, source, selected, signal);
     }
     return {
         name: outputStem(settings.filename, "merged", "pdf") + ".pdf",
@@ -151,6 +148,7 @@ function splitPlan(settings, count) {
         if (ranges.some(range => !/^\s*\d+\s*(?:-\s*\d+\s*)?$/.test(range))) {
             throw new Error("Enter ranges like 1–3, 4–6, 8.");
         }
+        if (ranges.length > maxParts) throw new Error("Choose up to 40 parts.");
         return ranges.map(range => {
             const pages = pageSelection(range, count);
             const first = pages[0] + 1;
@@ -159,8 +157,10 @@ function splitPlan(settings, count) {
         });
     }
     const selected = pageSelection(settings.range, count);
+    if (settings.splitMode !== "fixed" && selected.length > maxParts)
+        throw new Error("Choose up to 40 pages or split into larger parts.");
     if (settings.splitMode !== "fixed") return selected.map(index => ({ pages: [index], label: "page-" + (index + 1) }));
-    const size = integer(settings.splitSize, "Pages per part", 1, 500);
+    const size = integer(settings.splitSize, "Pages per part", 1, Number.MAX_SAFE_INTEGER);
     const parts = [];
     for (let offset = 0; offset < selected.length; offset += size) {
         parts.push({ pages: selected.slice(offset, offset + size), label: "part-" + String(parts.length + 1).padStart(2, "0") });
@@ -173,8 +173,8 @@ export async function splitPdf(file, settings, progress, signal) {
     const source = await loadPdf(file);
     if (!source.getPageCount()) throw new Error("The PDF has no pages to split.");
     const parts = splitPlan(settings, source.getPageCount());
-    if (parts.length > maxParts || parts.reduce((total, part) => total + part.pages.length, 0) > 500) {
-        throw new Error("Split up to 40 parts and 500 pages at a time. Choose a smaller range.");
+    if (parts.length > maxParts) {
+        throw new Error("Choose up to 40 parts. Try more pages per file.");
     }
     const base = outputStem(settings.filename, stemOf(file), "pdf");
     const items = [];
@@ -183,7 +183,7 @@ export async function splitPdf(file, settings, progress, signal) {
         signal.throwIfAborted();
         progress("Creating part " + (index + 1) + " of " + parts.length);
         const output = await PDFDocument.create();
-        for (const page of await output.copyPages(source, pages)) output.addPage(page);
+        await appendPages(output, source, pages, signal);
         const blob = await savePdf(output);
         total = boundedTotal(total, blob.size, "The parts would exceed 160 MB. Choose a smaller page range.");
         items.push({ name: base + "-" + label + ".pdf", blob, detail: pages.length + (pages.length === 1 ? " page" : " pages") });
@@ -203,7 +203,8 @@ export async function extractPdfText(file, settings, progress, signal) {
     return withPdf(file, signal, async pdf => {
         const selected = pageSelection(settings.range, pdf.numPages);
         const separate = settings.textMode === "separate";
-        requirePages(selected, separate ? maxParts : 100, "Choose a smaller range. You can extract up to " + (separate ? "40 separate" : "100 combined") + " pages.");
+        if (!selected.length) throw new Error("This PDF has no pages.");
+        if (separate) requirePages(selected, maxParts, "Choose up to 40 pages or save as one text file.");
         const base = outputStem(settings.filename, stemOf(file) + "-text", "txt");
         const found = [];
         const empty = [];
@@ -235,7 +236,8 @@ export async function extractPdfText(file, settings, progress, signal) {
                 detail: found.length + (found.length === 1 ? " page with text" : " pages with text"),
                 textPreview: true,
             }];
-        if (empty.length) items[0].warning = "No selectable text on " + (empty.length === 1 ? "page " : "pages ") + empty.join(", ") + ".";
+        if (empty.length > 10) items[0].warning = empty.length + " pages had no selectable text.";
+        else if (empty.length) items[0].warning = "No selectable text on " + (empty.length === 1 ? "page " : "pages ") + empty.join(", ") + ".";
         return items;
     });
 }

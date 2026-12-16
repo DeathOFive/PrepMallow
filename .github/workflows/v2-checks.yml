@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -33,7 +33,7 @@ jobs:
           java-version: "17"
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24"
       - run: rustup target add wasm32-unknown-unknown
       - run: cargo test --manifest-path engine/Cargo.toml
       - run: cargo build --manifest-path engine/Cargo.toml --target wasm32-unknown-unknown --release
@@ -52,24 +52,26 @@ jobs:
         run: |
           bash scripts/check-apk.sh app/build/outputs/apk/release/app-release-unsigned.apk
           mkdir -p candidate-wasm
-          cp app/build/outputs/apk/release/app-release-unsigned.apk candidate-wasm/PrepMallow-3.0.5-wasm-unsigned.apk
+          cp app/build/outputs/apk/release/app-release-unsigned.apk candidate-wasm/PrepMallow-3.1.4-wasm-unsigned.apk
           (cd candidate-wasm && sha256sum *.apk > SHA256SUMS)
       - name: Build default release and installable debug candidate
-        run: ./gradlew --no-daemon assembleRelease lintRelease assembleDebug
+        run: ./gradlew --no-daemon assembleRelease lintRelease assembleDebug assemblePreview
       - name: Verify and collect APKs
         run: |
           bash scripts/check-apk.sh app/build/outputs/apk/release/app-release-unsigned.apk
+          bash scripts/check-apk.sh app/build/outputs/apk/preview/app-preview-unsigned.apk com.saaimsohail.prepmallow.mobile.pie314 3.1.4-preview
           mkdir -p candidate
-          cp app/build/outputs/apk/release/app-release-unsigned.apk candidate/PrepMallow-3.0.5-unsigned.apk
-          cp app/build/outputs/apk/debug/app-debug.apk candidate/PrepMallow-3.0.5-preview-debug.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify candidate/PrepMallow-3.0.5-preview-debug.apk
-          bash scripts/check-apk.sh candidate/PrepMallow-3.0.5-preview-debug.apk com.saaimsohail.prepmallow.mobile.piechat 3.0.5-preview
+          cp app/build/outputs/apk/preview/app-preview-unsigned.apk candidate/PrepMallow-3.1.4-preview-unsigned.apk
+          cp app/build/outputs/apk/release/app-release-unsigned.apk candidate/PrepMallow-3.1.4-unsigned.apk
+          cp app/build/outputs/apk/debug/app-debug.apk candidate/PrepMallow-3.1.4-preview-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify candidate/PrepMallow-3.1.4-preview-debug.apk
+          bash scripts/check-apk.sh candidate/PrepMallow-3.1.4-preview-debug.apk com.saaimsohail.prepmallow.mobile.piechat 3.1.4-preview
           printf 'Build checkout: %s\nUnsigned release and debug-signed preview; NOT official distribution APKs.\n' "$(git rev-parse HEAD)" > candidate/BUILD-INFO.txt
           cp candidate/BUILD-INFO.txt candidate-wasm/BUILD-INFO.txt
           (cd candidate && sha256sum *.apk > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
-          name: PrepMallow-3.0.5-android-candidates
+          name: PrepMallow-3.1.4-android-candidates
           path: |
             candidate/
             candidate-wasm/

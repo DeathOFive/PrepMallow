@@ -31,7 +31,7 @@ PDF resources, and third-party notices into the APK. It does not download code
 at runtime. No API keys or signing passwords are required for this build.
 
 For a separately installable development build, use `./gradlew assembleDebug`.
-Its application ID has the additional `.preview` suffix.
+Its application ID has the additional `.piechat` suffix.
 
 ## Verify the offline workspace separately
 
@@ -48,7 +48,7 @@ app. Ordinary file-processing code is in `web/src/lib/`.
 ## Signing and versioning
 
 The stable application ID is `com.saaimsohail.prepmallow.mobile`.
-The 3.0.0 development source declares version code 4, following 2.0.0/code 3. The debug variant appends `.preview` to the package and `-preview` to the version.
+Version 3.1.4 uses version code 16. The debug build defaults to the .piechat package suffix and adds -preview to the version.
 The older `v1.0.1` tag predates source publication and contains documentation
 only; use the current source commit rather than that old tag to build.
 
@@ -78,7 +78,7 @@ Before distributing a release, run `assembleRelease lintRelease`, then test a
 signed release APK (not just the debug build) on Android 10 and a recent Android
 version: file and folder picking, incoming Share, compression, PDF processing,
 Save As, outgoing Share, clipboard, cancellation and Back navigation. Inspect
-the merged manifest for unexpected permissions, especially INTERNET.
+the merged manifest. INTERNET is required for the initial model download.
 Keep R8 mapping files privately for crash diagnosis; do not publish them as APK
 assets. Preserve all license notices and corresponding source.
 
@@ -100,3 +100,24 @@ does not prove publisher identity. Keep signing keys and passwords outside Git.
 These changes do not claim F-Droid approval or reproducible build verification.
 
 For the release candidate, see [signing and verification](docs/release-signing.md). CI artifacts are unsigned release builds and a separately installable debug-signed preview; neither is an official release.
+
+## Preview assets
+
+The [PIE 3.1.4 release](https://github.com/DeathOFive/PrepMallow/releases/tag/v3.1.4-preview) includes a separate source ZIP with the original generated workspace. Normal checkouts rebuild it from web source. Use the optional `-PuseReviewAssets` flag only with the snapshot extracted under `review/assets/workspace`. See [setup and validation](PIE-OFFLINE.md).
+
+## Signing future PIE preview updates
+
+PIE 3.1.4 starts the public preview channel with application ID `com.saaimsohail.prepmallow.mobile.pie314`. Keep this suffix fixed across releases. The stable package and local debug package are separate channels. Keep the original preview keystore and its password backed up outside the repository. A new keystore with the same alias still has a different certificate.
+
+1. Increase `versionCode` and set the version name in `app/build.gradle`. Update the corresponding CI version checks.
+2. Build with `./gradlew :app:assemblePreview`. Use the unsigned preview output in the following command. The verifier needs Android SDK build tools 36.0.0, Python 3 and Java.
+3. Sign locally with the existing preview key and the last publicly distributed preview APK.
+
+```sh
+python3 scripts/sign-preview.py app/build/outputs/apk/preview/app-preview-unsigned.apk \
+  --previous /private/previous.apk --keystore /private/preview.p12 --out /private/next.apk
+```
+
+The signing tool prompts for the password or reads a protected file named by `PIE_PASSWORD_FILE`. It checks the original signature, fixed preview certificate, application ID and increasing version code. A failed check leaves no candidate at the chosen output path.
+
+To verify an already signed update, use `python3 scripts/sign-preview.py /private/next.apk --previous /private/previous.apk`. Test installation over the previous build on an ARM64 phone before distribution. Confirm that saved preferences and the verified model remain available. The 3.1.4 channel begins at code 16. Earlier 3.1.3 review builds have a different identity and cannot use this signing channel for in-place installation.

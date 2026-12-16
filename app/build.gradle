@@ -13,15 +13,24 @@ android {
         applicationId 'com.saaimsohail.prepmallow.mobile'
         minSdk 29
         targetSdk 36
-        versionCode 9
-        versionName '3.0.5'
+        versionCode 16
+        versionName '3.1.4'
         resValue 'string', 'app_name', 'PrepMallow'
     }
 
     buildTypes {
         debug {
-            applicationIdSuffix '.piechat'
+            applicationIdSuffix ".piechat"
             versionNameSuffix '-preview'
+        }
+        // Persistent preview identity. The suffix is a channel, never a version.
+        // Keep the private signing key outside Gradle and sign with scripts/sign-preview.py.
+        preview {
+            applicationIdSuffix ".pie314"
+            versionNameSuffix "-preview"
+            resValue 'string', 'app_name', 'PrepMallow PIE'
+            debuggable false
+            signingConfig null
         }
         release {
             minifyEnabled true
@@ -36,7 +45,11 @@ android {
     }
 
     sourceSets {
-        main.assets.srcDir(layout.buildDirectory.dir("generated/prepmallow/assets"))
+        if (project.hasProperty("useReviewAssets")) {
+            main.assets.srcDir(rootProject.file("review/assets"))
+        } else {
+            main.assets.srcDir(layout.buildDirectory.dir("generated/prepmallow/assets"))
+        }
     }
 }
 
@@ -53,4 +66,6 @@ def bundleWorkspace = tasks.register("bundleWorkspace", Exec) {
     outputs.dir(workspaceAssets)
     commandLine("node", "build.mjs", workspaceAssets.get().asFile.absolutePath)
 }
-tasks.named("preBuild").configure { dependsOn(bundleWorkspace) }
+if (!project.hasProperty("useReviewAssets")) {
+    tasks.named("preBuild").configure { dependsOn(bundleWorkspace) }
+}

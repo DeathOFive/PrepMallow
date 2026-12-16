@@ -22,7 +22,6 @@
       <path class="ml-plus" d="M203 55v27m-14-14h28" fill="none" stroke="#e3d5fa" stroke-width="10" stroke-linecap="round"/>
     </svg>
     <div class="ml-type"><span>Prep</span><span>Mallow</span></div>
-    <i></i><i></i><i></i>
   </div>`;
   document.body.append(scene);
   document.documentElement.classList.add("ml-starting");
@@ -52,7 +51,6 @@
     for(const [side,k] of [[".ml-left",-1],[".ml-right",1]]){
       run(side,[move("scale(.6)",0),move("translate("+k*80+"px,-23px) rotate("+k*24+"deg)"),move("translate("+k*72+"px,-16px) rotate("+k*19+"deg)"),move("translate("+k*70+"px,-15px) rotate("+k*17+"deg)"),move("scale(.68)",0)],1930,100,"cubic-bezier(.37,.05,.65,1)");
     }
-    for(let i=1;i<=3;i++)run("i:nth-of-type("+i+")",[move("scale(0) rotate(-45deg)",0),move("scale(1.2)"),move("scale(.85)"),move("scale(0) rotate(95deg)",0)],1080,280+i*145,"ease");
     for(const [i,sel] of [".ml-type span:first-child",".ml-type span:last-child"].entries())
       run(sel,[move("translateY(22px)",0),move("translateY(0)")],480,410+110*i);
     run(".ml-type",[move("scale(1)"),move("scale(.95) translateY(10px)",0)],320,1860);

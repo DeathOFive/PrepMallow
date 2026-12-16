@@ -34,8 +34,7 @@ const result = await build({
   chunkNames: "chunks/[name]-[hash]",
   entryNames: "[name]-[hash]",
   define: { "process.env.NODE_ENV": '"production"' },
-  // The launcher icon is copied beside the compiled CSS below.
-  external: ["node:*", "icon.png"],
+  external: ["node:*"],
   plugins: [{
     name: "optional-rust-kernel",
     setup(builder) {
@@ -65,7 +64,7 @@ for (const name of ["cmaps", "iccs", "standard_fonts", "wasm"]) {
 copyFileSync(path.join(pdf, "legacy/build/pdf.worker.min.mjs"), path.join(pdfAssets, "pdf.worker.min.js"));
 copyFileSync(path.join(here, "public/icon.png"), path.join(output, "icon.png"));
 
-for(const file of ["launch.js","launch.css"])copyFileSync(path.join(here,"public",file),path.join(output,file));
+for(const file of ["launch.js","launch.css","pie.png"])copyFileSync(path.join(here,"public",file),path.join(output,file));
 const ocr = path.join(output, "ocr");
 mkdirSync(ocr);
 for (const asset of ["tesseract-core-lstm.js", "tesseract-core-lstm.wasm"]) {

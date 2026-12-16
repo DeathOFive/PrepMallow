@@ -1,146 +1,100 @@
 /* Copyright (C) 2026 Saaim Sohail
  * SPDX-License-Identifier: GPL-3.0-only
  */
-@media (prefers-reduced-motion: no-preference) {
-  :root {
-    --pm-enter-easing: cubic-bezier(.22, .72, .25, 1);
-    --pm-tap-easing: cubic-bezier(.25, .75, .3, 1);
-  }
-
-  .app-intro,
-  .app-search,
-  .app-filters,
-  .app-privacy,
-  .app-tool-intro,
-  .app-import-warning {
-    animation: pm-rise 280ms var(--pm-enter-easing) backwards;
-  }
-
-  .app-search { animation-delay: 42ms; }
-  .app-filters { animation-delay: 76ms; }
-
-  .app-quick-card {
-    animation: pm-rise 265ms var(--pm-enter-easing) 80ms backwards;
-  }
-
-  .app-quick-card:nth-child(2) { animation-delay: 115ms; }
-  .app-quick-card:nth-child(3) { animation-delay: 150ms; }
-  .app-quick-card:nth-child(4) { animation-delay: 185ms; }
-
-  .app-home .app-tool-group,
-  .app-tool-screen .work-files,
-  .app-tool-screen .work-options,
-  .app-related {
-    animation: pm-rise 255ms var(--pm-enter-easing) 55ms backwards;
-  }
-
-  .app-tool-screen .work-options { animation-delay: 90ms; }
-  .app-related { animation-delay: 120ms; }
-
-  .app-intro-art .app-art-sheet {
-    animation: pm-sheet-float 3.5s ease-in-out 2;
-  }
-
-  .app-art-sheet.photo { --pm-float-x: -4px; --pm-float-y: -7px; }
-  .app-art-sheet.document { --pm-float-x: 4px; --pm-float-y: -9px; animation-delay: 200ms; }
-  .app-art-sheet.archive { --pm-float-x: -2px; --pm-float-y: -5px; animation-delay: 390ms; }
-
-  .app-open,
-  .app-quick-card,
-  .app-tool-row,
-  .app-wordmark,
-  .app-icon-button {
-    transition: scale 150ms var(--pm-tap-easing);
-  }
-
-  .app-open:active:not(:disabled),
-  .app-quick-card:active,
-  .app-tool-row:active,
-  .app-wordmark:active,
-  .app-icon-button:active {
-    scale: .975;
-    transition-duration: 75ms;
-  }
-
-  .app-filters button {
-    transition: background-color 170ms ease, border-color 170ms ease, color 170ms ease;
-  }
-
-  .app-bookmark.is-saved svg {
-    animation: pm-bookmark 250ms var(--pm-enter-easing);
-  }
-
-  .app-tool-screen .entry,
-  .app-tool-screen .result-section {
-    animation: pm-rise 235ms var(--pm-enter-easing) backwards;
-  }
-
-  .app-tool-screen .result-item:nth-child(-n + 4) {
-    animation: pm-rise 245ms var(--pm-enter-easing) 46ms backwards;
-  }
-
-  .app-tool-screen .result-item:nth-child(2) { animation-delay: 78ms; }
-  .app-tool-screen .result-item:nth-child(3) { animation-delay: 110ms; }
-  .app-tool-screen .result-item:nth-child(4) { animation-delay: 142ms; }
-
-  .file-dialog[open] .dialog-content {
-    animation: pm-rise 210ms var(--pm-enter-easing) backwards;
-  }
-
-  .file-dialog[open]::backdrop {
-    animation: pm-fade 180ms ease-out backwards;
-  }
-
-  @keyframes pm-rise {
-    from { opacity: 0; transform: translateY(9px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-
-  @keyframes pm-fade {
-    from { opacity: 0; }
-    to { opacity: 1; }
-  }
-
-  @keyframes pm-sheet-float {
-    0%, 100% { translate: 0 0; }
-    50% { translate: var(--pm-float-x) var(--pm-float-y); }
-  }
-
-  @keyframes pm-bookmark {
-    0%, 100% { scale: 1; }
-    45% { scale: 1.17; }
-  }
+:root {
+  --pm-ms: 300;
+  --pm-time: calc(var(--pm-ms) * 1ms);
+  --pm-ease: cubic-bezier(.32, .05, .18, 1);
+  --pm-motion: var(--pm-time) var(--pm-ease);
 }
 
-/* Small, finite feedback animations; avoid layout thrashing and perpetual motion. */
 @media (prefers-reduced-motion: no-preference) {
-  .app-tool-screen .file-drop {
-    transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+  #prepmallow-app { overflow-x: clip; }
+  /* The chrome stays in place as the destination slides in over the previous screen. */
+  html[data-route-motion] .app-header-shelf { view-transition-name: pm-header; }
+  html[data-route-motion]::view-transition { pointer-events: none; }
+  html[data-route-motion]::view-transition-group(*) {
+    animation-duration: var(--pm-time);
+    animation-timing-function: var(--pm-ease);
   }
-  .app-tool-screen .file-drop-small { animation: pm-confirm 260ms var(--pm-enter-easing); }
-  .app-tool-screen .entry-thumbnail { animation: pm-pop 220ms var(--pm-enter-easing) backwards; }
-  .app-tool-screen .work-status { animation: pm-fade 180ms ease-out; }
-  .app-tool-screen .result-section { animation: pm-result 320ms var(--pm-enter-easing) backwards; }
-  .app-tool-screen .button, .app-tool-screen .icon-button {
-    transition: transform 140ms var(--pm-tap-easing), background-color 160ms ease;
+  html[data-route-motion]::view-transition-group(pm-header) { z-index: 2; }
+  html[data-route-motion]::view-transition-old(pm-header) { animation: pm-fade-out var(--pm-motion) both; }
+  html[data-route-motion]::view-transition-new(pm-header) { animation: pm-fade-in var(--pm-motion) both; }
+  html[data-route-motion]::view-transition-image-pair(root) { isolation: isolate; }
+  html[data-route-motion]::view-transition-old(root),
+  html[data-route-motion]::view-transition-new(root) { mix-blend-mode: normal; background: var(--paper); }
+  html[data-route-motion="forward"]::view-transition-old(root) { animation: pm-retreat var(--pm-motion) both; }
+  html[data-route-motion="forward"]::view-transition-new(root) { animation: pm-push var(--pm-motion) both; z-index: 1; }
+  html[data-route-motion="back"]::view-transition-new(root) { animation: pm-return var(--pm-motion) both; }
+  html[data-route-motion="back"]::view-transition-old(root) { animation: pm-pop var(--pm-motion) both; z-index: 1; }
+  @keyframes pm-push { from { transform: translate3d(100%,0,0); } to { transform: none; } }
+  @keyframes pm-pop { from { transform: none; } to { transform: translate3d(100%,0,0); } }
+  @keyframes pm-retreat { to { transform: translate3d(-18%,0,0); opacity: .45; } }
+  @keyframes pm-return { from { transform: translate3d(-18%,0,0); opacity: .45; } }
+  @keyframes pm-fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pm-fade-out { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes pm-rise { from { opacity: .08; transform: translate3d(0,16px,0); } to { opacity: 1; transform: none; } }
+  @keyframes pm-open { from { opacity: 0; transform: translateY(16px) scale(.96); } to { opacity: 1; transform: none; } }
+  @keyframes pm-drawer-out { from { transform: var(--pm-exit-from,none); } to { transform: translate3d(100%,0,0); } }
+  @keyframes pm-preview-out {
+    from { transform: var(--pm-exit-from,none); opacity: 1; }
+    to { transform: translateY(16px) scale(.96); opacity: 0; }
   }
-  .app-tool-screen .button:active:not(:disabled), .app-tool-screen .icon-button:active:not(:disabled) {
-    transform: scale(.975);
+
+  /* Separate enter and exit names ensure an already-open sheet plays the entire return. */
+  dialog.pie-panel[open] { animation: pm-push var(--pm-motion) backwards; }
+  dialog.file-dialog[open] { animation: pm-open var(--pm-motion) backwards; }
+  dialog[open]::backdrop { animation: pm-fade-in var(--pm-motion) backwards; }
+  dialog.pie-panel[data-closing] { animation: pm-drawer-out var(--pm-motion) both; }
+  dialog.file-dialog[data-closing] { animation: pm-preview-out var(--pm-motion) both; }
+  dialog[open][data-closing]::backdrop { animation: pm-fade-out var(--pm-motion) both; }
+  dialog[data-closing] > * { pointer-events: none; }
+
+  /* Disclosures, chat options, form controls and switches. */
+  :is(.advanced-options,.page-controls,.pie-recipes,.pie-source,.pie-settings) { interpolate-size: allow-keywords; }
+  @supports selector(details::details-content) and (interpolate-size: allow-keywords) {
+    details:not(.pie-settings)::details-content {
+      block-size: 0; opacity: 0; overflow: clip;
+      transition: block-size var(--pm-motion), opacity var(--pm-motion), content-visibility var(--pm-time) allow-discrete;
+    }
+    details[open]:not(.pie-settings)::details-content { block-size: auto; opacity: 1; }
+    .pie-settings::details-content {
+      opacity: 0;
+      transition: opacity var(--pm-motion), content-visibility var(--pm-time) allow-discrete;
+    }
+    .pie-settings[open]::details-content { opacity: 1; }
+    .pie-settings:not([open])::details-content { pointer-events:none; }
+    .pie-settings > div { transform-origin: top right; transform: translateY(-8px) scale(.96); transition: transform var(--pm-motion); }
+    .pie-settings[open] > div { transform: none; }
   }
-  .app-tool-screen .notice-error { animation: pm-rise 200ms var(--pm-enter-easing) backwards; }
-  @keyframes pm-confirm {
-    0%, 100% { box-shadow: none; }
-    45% { box-shadow: 0 0 0 3px #a38fbe48; }
+  @supports not (selector(details::details-content) and (interpolate-size: allow-keywords)) {
+    details[open] > :not(summary) { animation: pm-rise var(--pm-motion); }
   }
-  @keyframes pm-pop {
-    from { opacity: .45; transform: scale(.94); }
-    to { opacity: 1; transform: scale(1); }
+  #prepmallow-app :is(button,summary,.file-drop,.app-search,.pie-session form,.field input,.field select) {
+    transition: color var(--pm-motion), background-color var(--pm-motion), border-color var(--pm-motion);
   }
-  @keyframes pm-result {
-    from { opacity: 0; transform: translateY(8px) scale(.99); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
+  .app-filters button[aria-pressed=true]::before { animation: pm-underline var(--pm-motion); }
+  .app-bookmark.is-saved svg,.app-saved[aria-pressed=true] svg,.pie-opener[data-activity=ready] i {
+    animation: pm-saved var(--pm-motion);
   }
+  @keyframes pm-underline { from { transform: scaleX(.15); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
+  @keyframes pm-saved { 0%,100% { scale: 1; } 48% { scale: 1.16; } }
+  .page-controls summary svg,.page-art img { transition: transform var(--pm-motion); }
+  .page-art { transition: opacity var(--pm-motion); }
+  .page-art img,.preview-image,.entry-thumbnail img { animation: pm-fade-in var(--pm-motion); }
+
+  /* Run once per new item, never on every model token or progress tick. */
+  .workspace .entry,.workspace .result-section,.workspace .work-status,.workspace .page-organizer,
+  .workspace .archive-browser,.workspace .crop-preview,.app-import-warning,.saved-title,.app-empty,
+  .notice-error,.pie-message:not([hidden]),.pie-turn,.pie-result,.pie-hint,.pie-source,.pie-wait,
+  .pie-setup section,.pie-setup progress:not([hidden]) { animation: pm-rise var(--pm-motion); }
+  .pie-turn > p:not(:empty),.pie-wait span:last-child { animation: pm-fade-in var(--pm-motion); }
+  .pie-panel .pie-tool-list[data-expanded] button:nth-child(n+5):nth-child(-n+10) { animation: pm-rise var(--pm-motion); }
+  .workspace .file-drop-small { animation: pm-fade-in var(--pm-motion); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .app-tool-screen .spin { animation-duration: 2s; }
+  #prepmallow-app :is(button,input,select,summary,dialog,details,svg,img,.pie-wait,.pie-wait *) {
+    transition: none !important;
+    animation: none !important;
+  }
 }

@@ -1,19 +1,16 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #mallow-launch{position:fixed;inset:0;z-index:10000;pointer-events:auto;overflow:hidden}
-.ml-sky{position:absolute;inset:0;background:radial-gradient(ellipse 85% 55% at 96% 5%,#503581,transparent),radial-gradient(ellipse 72% 48% at 0 80%,#462538,transparent),radial-gradient(ellipse 66% 58% at 96% 96%,#173c49,transparent),#0d0d16}
-.ml-stage{position:absolute;top:50%;left:50%;width:108px;height:108px;margin:-54px 0 0 -54px}
-.ml-tile{display:block;position:relative;width:100%;height:100%;filter:drop-shadow(0 10px 13px #0008)}
+.ml-sky{position:absolute;inset:0;background:#0d0d16}
+.ml-stage{position:absolute;top:50%;left:50%;width:108px;height:108px;translate:-50% -50%}
+.ml-tile{display:block;position:relative;width:100%;height:100%}
 .ml-tile g,.ml-plus{transform-box:fill-box;transform-origin:center}
-.ml-paper{position:absolute;left:16px;top:6px;width:76px;height:96px;border:1.5px solid #fff4;border-radius:15px;background:linear-gradient(150deg,#9b5b57,#502d44);box-shadow:0 5px 16px #55397719;display:grid;place-items:center}
+.ml-paper{position:absolute;left:16px;top:6px;width:76px;height:96px;border:0;border-radius:15px;background:#995966;display:grid;place-items:center}
 .ml-paper svg{width:50%;stroke:#ffceaf;stroke-width:3.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
-.ml-right{background:linear-gradient(135deg,#7856b2,#352458)}
+.ml-right{background:#7354ad}
 .ml-right svg{stroke:#ecdeff}
 .ml-type{position:absolute;width:300px;text-align:center;top:130px;left:-96px;font:850 37px/1.2 var(--display,sans-serif);letter-spacing:-.068em;color:#f6f2ff}
 .ml-type span{display:inline-block}
 .ml-type span+span{color:#cbaaff}
-.ml-stage i{position:absolute;width:20px;aspect-ratio:1;background:#d1b1ff;clip-path:polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%);top:-52px;left:-22px}
-.ml-stage i:nth-of-type(2){width:14px;left:130px;top:91px;background:#ffb68a}
-.ml-stage i:nth-of-type(3){width:24px;left:103px;top:-74px;background:#b295f8}
 @media(prefers-reduced-motion:reduce){#mallow-launch{display:none}}
 .ml-starting .app-wordmark img{visibility:hidden}
-.ml-tile{border-radius:26%;box-shadow:0 0 60px #9367e845,0 0 0 1px #ffffff21}
+.ml-tile{border-radius:26%}

@@ -1,41 +1,81 @@
 name: Publish PIE 3.1.4 preview
 on:
+  pull_request:
+    paths: [".github/workflows/publish-v3.1.4-preview.yml"]
   push:
     branches: [main]
     paths: [".github/workflows/publish-v3.1.4-preview.yml"]
 permissions:
-  contents: write
+  contents: read
+env:
+  GH_REPO: ${{ github.repository }}
+  APK: PrepMallow-Pie-3.1.4-Review.apk
+  SOURCE: PrepMallow-Pie-3.1.4-Source.zip
 jobs:
-  publish:
-    if: github.repository == 'DeathOFive/PrepMallow' && github.ref == 'refs/heads/main'
+  verify:
+    if: github.repository == 'DeathOFive/PrepMallow'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - name: Verify the reviewed files and publish the Android preview
+      - name: Verify the reviewed files and release notes
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          gh api "repos/$GH_REPO/git/blobs/f7b32d70c4fa9bec354f5451a8c0a934012da5df" --jq '.content' | base64 -d > "$APK"
+          gh api "repos/$GH_REPO/git/blobs/c94d37dd3746de92966d073374e16e9ccded8647" --jq '.content' | base64 -d > "$SOURCE"
+          echo "57e0b92743d1174637616245264558374a6be026cf9a3034f46952509766045c  $APK" > SHA256SUMS
+          echo "3196d05ddd72af1e079a113278b6ef7b6d7b5f6ad074a39fb7e5f5dba635d14d  $SOURCE" >> SHA256SUMS
+          sha256sum -c SHA256SUMS
+          unzip -tq "$APK"
+          unzip -tq "$SOURCE"
+          gh api "repos/$GH_REPO/contents/docs/release-3.1.4.md?ref=$GITHUB_SHA" --jq '.content' | base64 -d > notes.md
+          test -s notes.md
+      - name: Check the signing certificate and package with Android Build Tools 36.0.0
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          if [[ ! -f "$tools/lib/apksigner.jar" ]]; then
+            sdkmanager --install 'build-tools;36.0.0'
+          fi
+          java -jar "$tools/lib/apksigner.jar" verify --verbose --print-certs "$APK" | tee verification.txt
+          grep -Fx 'Number of signers: 1' verification.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 3c20e2a2ec81f41d34f843747d8dc9b513ea37ae8f6e3682af5a67d4847e6d2d' verification.txt
+          "$tools/aapt" dump badging "$APK" > badging.txt
+          head -n 1 badging.txt
+          grep -F "package: name='com.saaimsohail.prepmallow.mobile.pie314' versionCode='16' versionName='3.1.4-preview'" badging.txt
+          "$tools/zipalign" -c -P 16 4 "$APK"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: verified-preview
+          path: |
+            ${{ env.APK }}
+            ${{ env.SOURCE }}
+            SHA256SUMS
+            notes.md
+          if-no-files-found: error
+          retention-days: 1
+  publish:
+    needs: verify
+    if: github.event_name == 'push' && github.repository == 'DeathOFive/PrepMallow' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-preview
+      - name: Publish the signed preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS
           tag=v3.1.4-preview
-          apk=PrepMallow-Pie-3.1.4-Review.apk
-          source=PrepMallow-Pie-3.1.4-Source.zip
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release already exists. Leaving it untouched."
             exit 0
           fi
-          gh api "repos/$GH_REPO/git/blobs/f7b32d70c4fa9bec354f5451a8c0a934012da5df" --jq '.content' | base64 -d > "$apk"
-          gh api "repos/$GH_REPO/git/blobs/c94d37dd3746de92966d073374e16e9ccded8647" --jq '.content' | base64 -d > "$source"
-          echo "57e0b92743d1174637616245264558374a6be026cf9a3034f46952509766045c  $apk" > SHA256SUMS
-          echo "3196d05ddd72af1e079a113278b6ef7b6d7b5f6ad074a39fb7e5f5dba635d14d  $source" >> SHA256SUMS
-          sha256sum -c SHA256SUMS
-          unzip -tq "$apk"
-          unzip -tq "$source"
-          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          "$tools" verify --verbose --print-certs "$apk" > verification.txt
-          grep -Fx 'Signer #1 certificate SHA-256 digest: 3c20e2a2ec81f41d34f843747d8dc9b513ea37ae8f6e3682af5a67d4847e6d2d' verification.txt
-          "$(dirname "$tools")/aapt" dump badging "$apk" > badging.txt
-          grep -F "package: name='com.saaimsohail.prepmallow.mobile.pie314' versionCode='16' versionName='3.1.4-preview'" badging.txt
-          gh api "repos/$GH_REPO/contents/docs/release-3.1.4.md?ref=$GITHUB_SHA" --jq '.content' | base64 -d > notes.md
-          test -s notes.md
-          gh release create "$tag" "$apk" "$source" SHA256SUMS --target "$GITHUB_SHA" --title 'PrepMallow PIE 3.1.4 Preview' --notes-file notes.md --prerelease --latest=false
+          gh release create "$tag" "$APK" "$SOURCE" SHA256SUMS --target "$GITHUB_SHA" --title 'PrepMallow PIE 3.1.4 Preview' --notes-file notes.md --prerelease --latest=false

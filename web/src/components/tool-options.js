@@ -82,47 +82,47 @@ export function ToolOptions({ slug, settings, update }) {
             input("collageGap", "Spacing (px)", "16", "0–64 pixels", true),
             select("collageFit", "Photo fit", [["contain", "Keep full photo"], ["crop", "Fill tile"]]),
             color("background", "Background"), format(), quality(), outputName("photo-collage"),
-            note("Use the file order arrows to rearrange photos. Large grids are scaled to fit the device's image limits."));
+            note("Use the arrows to rearrange photos."));
     case "number-pdf":
         return group(pages(), input("numberStart", "Starting number", "1", "Numbering follows document order.", true),
             input("numberSize", "Text size (pt)", "12", "8–24 points", true), outputName("numbered"),
-            note("Numbers are added at the bottom center. Check for overlap with existing footers; signed PDFs may lose signature validity."));
+            note("Check the bottom of each page. Editing may break digital signatures."));
 
     case "verify-download":
-        return group(input("expectedDigest", "Trusted SHA-256", "64 hexadecimal characters"),
-            note("For the official PrepMallow APK, obtain the expected hash from the official release page when published. This does not validate the APK signing certificate."));
+        return group(input("expectedDigest", "Publisher’s SHA-256 code", "Paste the 64-character code"),
+            note("Paste the SHA-256 code from the publisher to check for a match."));
     case "photo-workflow":
     case "smart-prep":
         return group(
             slug === "photo-workflow" && group(
-                note("Recipe: grayscale / watermark → size and format optimization → verification → naming / ZIP."),
                 check("smartGray", "Convert to grayscale"),
                 input("watermark", "Optional watermark", "For application only"),
-                input("workflowName", "Optional numbered filename prefix", "application"),
-                check("workflowZip", "Package verified photos into one ZIP")
+                input("workflowName", "Start each file name with", "application"),
+                check("workflowZip", "Save photos in one ZIP")
             ),
-            input("target", "Maximum size per photo (KB)", "200", "1 KB = 1,000 bytes", true),
+            input("target", "Maximum size per photo (KB)", "200", "", true),
             presets("Common limits", [["50 KB", "50"], ["100 KB", "100"], ["200 KB", "200"], ["500 KB", "500"], ["1 MB", "1000"]], target => update({ target }), value => settings.target === value),
-            select("smartFormat", "Required format", [["auto", "Automatic · JPG or WebP"], ["image/jpeg", "JPG"], ["image/webp", "WebP"]], "Select JPG if your upload form specifically requires it."),
+            select("smartFormat", "Required format", [["auto", "Automatic · JPG or WebP"], ["image/jpeg", "JPG"], ["image/webp", "WebP"]], ""),
             inline(input("compressWidth", "Exact width (px)", "Optional", "", true), input("compressHeight", "Exact height (px)", "Optional", "", true)),
-            note("Enter both dimensions or leave both blank. Blank dimensions allow SmartPrep to reduce resolution if needed."),
+            note("Enter both sizes or leave both blank."),
             (settings.compressWidth || settings.compressHeight) && select("compressFit", "Fit method", [["pad", "Keep whole photo with padding"], ["crop", "Center crop to fill"]]),
             color("background", "Background for transparent areas"),
-            note("Fresh copies omit original EXIF and GPS tags. Results are checked locally before saving. Automatic format selection is a heuristic, not a visual-quality guarantee.")
+            note("Location and camera details are removed. Check the result before saving.")
         );
     case "compress-image":
         return group(
             input("target", "Maximum size per image (KB)", "200", "", true),
             presets("Common file size limits", [["50 KB", "50"], ["100 KB", "100"], ["200 KB", "200"],
                 ["500 KB", "500"], ["1 MB", "1000"]], target => update({ target }), value => settings.target === value),
-            select("format", "Save as", imageFormats.filter(([value]) => value !== "image/png")),
-            !settings.compressWidth && !settings.compressHeight &&
-                check("keepPixels", "Keep original dimensions", "Leave unchecked to let PrepMallow reduce dimensions for tighter limits."),
-            advanced("Dimensions and background",
+            select("format", "Save as", imageFormats),
+            settings.format === "image/png" && note("PNG keeps full dimensions. If the copy is too large, increase the limit or choose another format."),
+            settings.format !== "image/png" && !settings.compressWidth && !settings.compressHeight &&
+                check("keepPixels", "Keep original dimensions", "Turn off to let the photo shrink."),
+            settings.format !== "image/png" && advanced("Dimensions and background",
                 inline(input("compressWidth", "Width (px)", "Auto", "", true),
                     input("compressHeight", "Height (px)", "Auto", "", true)),
-                note("Set one side to keep the photo’s proportions. Set both for exact dimensions."),
-                select("compressFit", "How to fit two dimensions", fitOptions.slice(1).reverse()),
+                note("Enter one side to keep the same shape."),
+                select("compressFit", "How to fit", fitOptions.slice(1).reverse()),
                 matte()),
         );
     case "resize-image":
@@ -174,7 +174,7 @@ export function ToolOptions({ slug, settings, update }) {
     case "merge-pdf":
         return group(outputName("merged"),
             check("startOnOddPage", "Start each document on an odd page", "Insert a blank page where needed for double-sided printing."),
-            note("Drag files or use the arrows to set the merge order."));
+            note("Use the arrows to put files in order."));
     case "organize-pdf":
         return group(outputName("organized-pages"), note("Select, move or rotate pages in the preview. The export follows the order shown."));
     case "split-pdf":
@@ -188,11 +188,11 @@ export function ToolOptions({ slug, settings, update }) {
         );
     case "extract-pdf-text":
         return group(
-            pages("Extract up to 100 pages into one file or up to 40 individual page files."),
+            pages(settings.textMode === "combined" ? "Leave blank for all pages." : "Choose up to 40 pages for separate files."),
             select("textMode", "Save text as", [["combined", "One text file"], ["separate", "One file per page"]]),
             settings.textMode === "combined" && check("textHeadings", "Include page headings"),
             outputName("source filename"),
-            note("Works with selectable text. Image-only scans need OCR first."),
+            note("For a scan, try Scan PDF to text."),
         );
     case "pdf-to-images":
         return group(
@@ -207,7 +207,7 @@ export function ToolOptions({ slug, settings, update }) {
             input("targetPdfKB", "Target size (KB, optional)", "500", "A tighter target may reduce readability.", true),
             pages("Compress up to 40 pages per PDF."),
             check("grayscale", "Use grayscale", "Useful for black and white scans."),
-            note("Each page becomes an image. Selectable text, links and forms are flattened."),
+            note("Pages become pictures. Links and forms stop working."),
         );
     case "watermark-file":
         return group(
@@ -222,7 +222,7 @@ export function ToolOptions({ slug, settings, update }) {
     case "remove-image-metadata":
         return group(
             select("format", "Save as", [["original", "Match source format where supported"], ...imageFormats]),
-            quality(), note("Fresh copies retain the visible pixels and drop the original EXIF, GPS and camera tags."),
+            quality(), note("Your copy drops the location and camera details."),
         );
     case "rename-files":
         return group(
@@ -242,10 +242,10 @@ export function ToolOptions({ slug, settings, update }) {
             input("filename", "Archive name (optional)", "prepmallow-files"),
             select("zipLevel", "Compression", [["0", "Store · fastest"], ["3", "Balanced"], ["9", "Smallest · slower"]]),
             input("zipFolder", "Top-level folder (optional)", "submission", "Folder uploads keep their paths inside the ZIP."),
-            note("If two files would have the same path, a number is added to keep both."),
+            note("Files with the same name get a number."),
         );
     case "open-zip":
-        return group(note("Select up to 40 files from the archive list. Downloads of all selected files as a ZIP keep the folder structure."));
+        return group(note("Pick up to 40 files. Save as ZIP to keep the folders."));
     case "check-file":
         return group(
             inline(input("minKB", "Minimum size (KB)", "Optional", "", true),
@@ -254,7 +254,7 @@ export function ToolOptions({ slug, settings, update }) {
             inline(input("checkWidth", "Exact width (px)", "Optional", "", true),
                 input("checkHeight", "Exact height (px)", "Optional", "", true)),
             input("maxPages", "Maximum PDF pages", "Optional", "", true),
-            check("checksum", "Include SHA-256 checksum", "Use this fingerprint to verify whether two files are identical."),
+            check("checksum", "Include SHA-256 checksum", "Use this code to compare two files."),
         );
     default:
         return null;

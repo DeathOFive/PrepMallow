@@ -29,11 +29,11 @@ export function makeGuide(tools) {
   };
   const info = {
     offline:["offline internet network wifi server cloud privacy safe data leave device ads analytics tracking account free online permissions",
-      "File processing and basic Pie answers work offline. If enabled, Qwen sends chat text and tool guidance to OpenRouter and its provider. Share sends a temporary copy to the app you choose."],
+      "After setup, PIE and the tools run on this device. You choose what to share."],
     save:["save output downloads folder exported results share destination saved files missing",
-      "After processing, tap Save and choose the destination. Look there in Android’s Files app. Share hands another app a temporary copy. Old temporary copies are cleaned up when PrepMallow reopens."],
+      "Tap Save and choose a folder. Open that folder in the Files app."],
     favorite:["bookmark pin favorite favourite shortcut saved tools",
-      "Open the tool and tap the bookmark at the top. Find it under Saved on the home screen. Tap the bookmark again to remove it."],
+      "Tap the bookmark in a tool. Find saved tools beside Search."],
     limits:["maximum limits total how many files import memory large batch",
       "Choose up to 40 files, up to 80 MB each and 160 MB combined. Some tools take one file at a time. Split a large selection into smaller batches."],
     original:["overwrite replace originals changed lost delete original",
@@ -41,7 +41,7 @@ export function makeGuide(tools) {
     settings:["remember preferences reset settings storage clear",
       "Saved tools and remembered settings stay in app storage. Clearing PrepMallow’s storage in Android settings removes both. Clear chat only resets this conversation."],
     about:["help pie prepmallow capabilities features available tools",
-      "I can explain "+tools.length+" tools, walk you through a task or prepare settings. Tell me what you have and what you need, like “My form needs a 600×600 photo under 150 KB.” You review and run the tool."]
+      "I can resize photos, edit PDFs and prepare documents. What are you working on?"]
   };
   const stop = new Set("i me we you my is a an the to do does did in into on of from and for can it that this with what which how why are be your please would could want need make there get will have if as by just some about use using any at or".split(" "));
   const words = s => [...new Set((s.toLowerCase().match(/[a-z0-9]+/g)||[]).filter(x=>!stop.has(x)).map(x=>x.length>3?x.replace(/s$/,""):x))];
@@ -88,16 +88,16 @@ export function makeGuide(tools) {
     const pdf=has(/\bpdfs?\b/), size=has(/\d\s*(?:[kmg]i?b|bytes?)\b/);
     const dims=q.match(/(\d+)\s*[x×]\s*(\d+)/);
     const smaller=has(/compress|shrink|smaller|reduc|too (big|large)|lighter|under|below/);
-    let id,answer,follow=false;
+    let id,answer,follow=false,rankedMatch=false;
     const exact=tools.find(t=>t.title.toLowerCase()===q);
     const faq=tools.find(t=>t.faq[0].toLowerCase().replace(/\?$/,"")===q.replace(/\?$/,""));
     if(exact)id=exact.slug;
     else if(faq){id=faq.slug;answer=faq.faq[1]}
     else if(has(/^(hi|hey|hello|help|hey pie|what can (you|pie|prepmallow) do)[!?. ]*$/))return general("about");
-    else if(has(/\b(video|mp4|mp3|audio|music|docx|excel|pptx?|rar|7z|translate|translation|word document|remove background)\b/))return say("I can’t find that capability in PrepMallow. I can help with photos, PDFs, ZIP archives and file checks.");
+    else if(has(/\b(video|mp4|mp3|audio|music|rar|7z|translate|translation|remove background)\b/))return say("I can’t find that capability in PrepMallow. I can help with photos, PDFs, Office documents, ZIP archives and file checks.");
     else if(has(/\b(offline|internet|wifi|servers?|cloud|ads|analytics|account|tracking|permissions?)\b|leave (my|this) (phone|device)|upload my files/))return general("offline");
     else if(has(/use this app|use prepmallow|what is prepmallow/))return general("about");
-    else if(has(/is .*free|cost|pricing|charges/))return say("Local Pie needs no API key. Optional Qwen chat uses your OpenRouter account and may incur charges.");
+    else if(has(/is .*free|cost|pricing|charges/))return say("Using PIE on your phone is free.");
     else if(has(/resize/)&&has(/crop/)&&has(/difference|compare| vs | or /))return say("Crop cuts away the edges. Resize changes the pixel dimensions. Use padding in Resize to keep the whole photo when its shape differs from the target.");
     else if(pdf&&has(/blank|empty|no text|can.t select/))return say("Try selecting text in the original PDF. If the page is a scan, export it as an image and run Read text from an image for printed English.",{slug:"pdf-to-images",settings:{}});
     else if(has(/bookmark|favou?rite|pin a tool|saved tools/))return general("favorite");
@@ -107,12 +107,12 @@ export function makeGuide(tools) {
     else if(has(/reset settings|clear.*storage/))return general("settings");
     else if(has(/\b(don['’]?t|never|do not)\b/))return say("What would you like to change, and what should stay the same? I haven’t applied any settings.");
     else if(has(/(scanned|scan|image.only).*(text|words|ocr)|ocr.*pdf|text.*scanned/)&&(pdf||prev?.slug==="extract-pdf-text")){
-      return say("For a scan, export the needed PDF pages as images first. Then open Read text from an image for each page. OCR reads printed English. Proofread before saving.",{slug:"pdf-to-images",settings:{}});
+      return say("Select up to 12 pages for printed English OCR. Proofread before saving.",{slug:"pdf-ocr",settings:{}});
     }
     else if(has(/\b(exif|gps|geotag|location|metadata)\b/))id="remove-image-metadata";
     else if(has(/\b(cnic|redact|sensitive|emails?|personal details|card numbers?)\b/))id="privacy-review";
     else if(has(/\b(unzip|unpack|zip64)\b|(?:open|browse|extract|password|encrypted).*zip|zip.*(?:password|encrypted|extract)/))id="open-zip";
-    else if(has(/\b(password|encrypt|unlock)\w*\b/))return say("I can’t unlock or password-protect files. For ZIP extraction, use a standard unencrypted Store or Deflate archive.");
+    else if(has(/\b(password|encrypt|unlock)\w*\b/))return say("To open a protected PDF, enter its password in Open protected PDF. Adding new passwords is unavailable. For ZIP extraction, use a standard unencrypted Store or Deflate archive.");
     else if(has(/\b(ocr|transcribe|handwriting)\b|(?:text|words|writing).*(?:photo|image|screenshot|picture)|(?:photo|image|screenshot|picture).*\b(text|words)\b/)&&!pdf)id="image-ocr";
     else if(pdf&&has(/\b(text|txt|words)\b/)&&!smaller)id="extract-pdf-text";
     else if(has(/\b(recipe|workflow)\b|batch.*(compress|watermark)|rename.*zip/))id="photo-workflow";
@@ -141,11 +141,11 @@ export function makeGuide(tools) {
     else if(has(/checksum|sha-?256|hash/))id="verify-download";
     else if(has(/zip|archive/))id="create-zip";
     else if(smaller&&!has(/zip/))return {...say("Is it a photo or a PDF? Include the maximum size if you know it."),pending:true};
-    else if(best.score>=3.1&&best.score-(ranked.find(x=>x.id!==best.id)?.score||0)>.35)id=best.id;
+    else if(best.score>=3.1&&best.score-(ranked.find(x=>x.id!==best.id)?.score||0)>.35){id=best.id;rankedMatch=true;}
     if(previous.pending&&/^(a |an )?(pdf|photo|image|picture)[.!?]?$/.test(q))id=pdf?"compress-pdf":"smart-prep";
     if(info[id])return general(id);
     const t=tool(id);
-    if(!t)return {...say(pdf?"What should change in the PDF? I can help with pages, size, text or conversion.":"I’m unsure what you need. Tell me the file type and the result you want, or ask about saving, privacy or limits."),suggestions:[...new Set(ranked.filter(d=>d.score>1&&tool(d.id)).map(d=>d.id))].slice(0,3)};
+    if(!t)return {uncertain:true,...say(pdf?"What should change in the PDF? I can help with pages, size, text or conversion.":"I’m unsure what you need. Tell me the file type and the result you want, or ask about saving, privacy or limits."),suggestions:[...new Set(ranked.filter(d=>d.score>1&&tool(d.id)).map(d=>d.id))].slice(0,3)};
     const settings=follow&&prev.slug===id?{...prev.settings}:{};
     const limit=[...q.matchAll(/(-?\d+(?:\.\d+)?)\s*(kb|mb)\b/g)].at(-1);
     const format=q.match(/\b(webp|jpe?g|png)\b/g)?.at(-1);
@@ -176,6 +176,6 @@ export function makeGuide(tools) {
       else if(has(/^(what is|what does|explain|tell me)/))answer=t.description;
       else answer=t.steps.join(" ");
     }
-    return say(answer,{slug:id,settings});
+    return {...say(answer,{slug:id,settings}),rankedMatch};
   };
 }

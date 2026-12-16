@@ -8,17 +8,17 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
 }
 .folder-picker, .batch-order, .merge-ranges, .archive-browser, .crop-preview {
-    margin-top: 13px;
+    margin-top: 16px;
 }
 .page-bulk {
-    margin: 0 0 10px;
+    margin: 0 0 8px;
 }
 .workspace .field input[type="color"] {
     width: min(100%, 90px);
-    padding: 5px 8px;
+    padding: 8px 8px;
     cursor: pointer;
 }
 .merge-ranges .field > span,
@@ -26,7 +26,7 @@
     overflow-wrap: anywhere;
 }
 .archive-browser, .crop-preview {
-    padding: 12px;
+    padding: 8px;
     border: 1px solid var(--line);
     border-radius: 12px;
     background: var(--white);
@@ -36,7 +36,7 @@
     flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: 4px 12px;
+    gap: 0px 8px;
 }
 .archive-heading h3 {
     font-size: 16px;
@@ -50,7 +50,7 @@
     min-width: 0;
     border: 1px solid #dcd5e4;
     border-radius: 8px;
-    padding: 8px 10px;
+    padding: 8px 8px;
     background: #fff;
     color: var(--ink);
 }
@@ -61,7 +61,7 @@
 .archive-entries {
     max-height: 315px;
     overflow: auto;
-    padding: 0 4px 0 0;
+    padding: 0 0px 0 0;
     margin: 8px 0 0;
     list-style: none;
     overscroll-behavior: contain;
@@ -73,9 +73,9 @@
     display: grid;
     grid-template-columns: 17px minmax(0, 1fr) auto;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
     min-height: 39px;
-    padding: 5px 2px;
+    padding: 8px 0;
     font-size: 13px;
 }
 .archive-entry input {
@@ -92,7 +92,7 @@
     text-align: right;
 }
 .archive-browser .notice, .archive-browser .field-note {
-    margin-top: 9px;
+    margin-top: 8px;
 }
 .crop-preview {
     margin-inline: 0;
@@ -104,7 +104,7 @@
     min-height: 160px;
     background: #f1edf4;
     border-radius: 8px;
-    padding: 12px;
+    padding: 8px;
 }
 .crop-stage canvas {
     display: block;
@@ -113,7 +113,7 @@
     object-fit: contain;
     border-radius: 3px;
     background: repeating-conic-gradient(#e1dce7 0% 25%, #fff 0% 50%) 50% / 16px 16px;
-    box-shadow: 0 0 0 1px #33244a22, 0 8px 20px #33244a1e;
+    box-shadow:none;
 }
 .crop-stage .crop-movable {
     cursor: grab;
@@ -123,13 +123,13 @@
     cursor: grabbing;
 }
 .crop-preview figcaption {
-    margin-top: 7px;
+    margin-top: 8px;
 }
 .crop-preview figcaption strong {
     color: var(--ink);
 }
 .text-actions {
-    margin-top: 9px;
+    margin-top: 8px;
 }
 .text-copy-status {
     color: var(--muted);
@@ -137,7 +137,7 @@
 }
 .text-preview {
     min-height: min(380px, 50vh);
-    margin-top: 10px;
+    margin-top: 8px;
     resize: vertical;
     font: 13px/1.55 var(--mono);
     white-space: pre-wrap;

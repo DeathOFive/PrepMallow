@@ -1,10 +1,11 @@
 /* Copyright (C) 2026 Saaim Sohail
  * SPDX-License-Identifier: GPL-3.0-only
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Download, Eye, Files, Info, LoaderCircle, Share2 } from "lucide-react";
 import { fileSize, type Output } from "../lib/file-utils";
 import { android, exportBlob, type ExportAction } from "../android-bridge";
+import { slide } from "../lib/motion";
 import { FileDialog } from "./file-dialog";
 import { TextResultActions } from "./workspace-additions";
 import { checkReport } from "../lib/file-tools";
@@ -34,7 +35,7 @@ function ExportButtons({ blob, name, label = "Save", share = true }: {
     finally { setWorking(undefined); }
   }
   return <>
-    <button className="button button-outline button-small" type="button" aria-label={label + " " + name}
+    <button className="button button-outline button-small result-save" type="button" aria-label={label + " " + name}
       disabled={!!working} onClick={() => send("save")}>
       {working === "save" ? <LoaderCircle className="spin" size={17} /> : <Download size={17} />}{label}
     </button>
@@ -48,6 +49,7 @@ function ExportButtons({ blob, name, label = "Save", share = true }: {
 
 function PdfPreview({ blob, name }: { blob: Blob; name: string }) {
   const [page, setPage] = useState(0);
+  const previous = useRef(0);
   const [preview, setPreview] = useState<{ source: string; total: number }>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -84,7 +86,11 @@ function PdfPreview({ blob, name }: { blob: Blob; name: string }) {
   return <>
     {error && <p className="notice notice-error" role="alert">{error}</p>}
     {loading && <p className="field-note" role="status">Rendering page…</p>}
-    {!loading && !error && preview && <img className="app-preview-page" src={preview.source} alt={"PDF page " + (page + 1)} />}
+    {!loading && !error && preview && <img key={page} className="app-preview-page" src={preview.source} alt={"PDF page " + (page + 1)}
+      onLoad={e => {
+        if (page !== previous.current) slide(e.currentTarget, page < previous.current, "preview");
+        previous.current = page;
+      }} />}
     {preview && preview.total > 1 && <div className="app-preview-pages">
       <button className="button button-outline button-small" type="button" disabled={loading || page === 0}
         aria-label="Previous page" onClick={() => setPage(page - 1)}><ArrowLeft size={17} /></button>

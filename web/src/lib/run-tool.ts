@@ -1,6 +1,7 @@
 /* Copyright (C) 2026 Saaim Sohail
  * SPDX-License-Identifier: GPL-3.0-only
  */
+import {documentBySlug} from "./doc-catalog.js";
 import { uniqueNames, safeName, nameParts, type Entry, type Output } from "./file-utils";
 import { checkFile, renameFiles } from "./file-tools";
 import type { PageEdit, Settings } from "./settings";
@@ -21,6 +22,10 @@ export async function runTool(slug: string, entries: Entry[], settings: Settings
     if (!entries.length) throw new Error("Choose a file to get started.");
     signal.throwIfAborted();
     const first = entries[0].file;
+    if (documentBySlug.has(slug)) {
+        const {runDocument} = await import("./document-tools.js");
+        return singleResult(await runDocument(slug, entries, settings, progress, signal));
+    }
     switch (slug) {
     case "image-ocr":
         progress("Reading printed English on your device");
@@ -37,7 +42,7 @@ export async function runTool(slug: string, entries: Entry[], settings: Settings
         return singleResult(await (await import("./pdf-edits")).mergePdfs(entries, settings, progress, signal));
     case "organize-pdf": {
         const { organizePdf } = await import("./pdfs");
-        return singleResult(await organizePdf(first, pages, settings));
+        return singleResult(await organizePdf(first, pages, settings, signal));
     }
     case "pdf-to-images":
         return multipleResults(await (await import("./pdf-edits")).pdfToImages(first, settings, progress, signal));

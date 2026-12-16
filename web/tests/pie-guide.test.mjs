@@ -21,11 +21,11 @@ test("Conversation preserves only compatible constraints",()=>{
   assert.equal(ask("pdf",ask("shrink it")).plan.slug,"compress-pdf");
 });
 test("Paraphrases, ambiguity, safety and troubleshooting",()=>{
-  for(const [q,slug] of Object.entries({"merg these pdfs":"merge-pdf","strip location from my picture":"remove-image-metadata","unpack archive":"open-zip","words from a screenshot":"image-ocr","split my pdf":"split-pdf","resize my photo":"resize-image","scanned pdf to text":"pdf-to-images","make my photo smaller":"smart-prep"}))
+  for(const [q,slug] of Object.entries({"merg these pdfs":"merge-pdf","strip location from my picture":"remove-image-metadata","unpack archive":"open-zip","words from a screenshot":"image-ocr","split my pdf":"split-pdf","resize my photo":"resize-image","scanned pdf to text":"pdf-ocr","make my photo smaller":"smart-prep"}))
     assert.equal(ask(q).plan?.slug,slug,q);
   for(const q of ["compress to -5 KB","do not compress","compress video","under 5 GB","weather tomorrow","resize 9000x9000"])assert.equal(ask(q).plan,null,q);
   assert.match(ask("can it read Urdu?",ask("ocr")).text,/English/);
   assert.match(ask("how many files can I use?").text,/160 MB/);
   assert.match(ask("where are my saved files?").text,/Files app/);
-  assert.match(ask("do you work offline?").text,/OpenRouter/);
+  assert.match(ask("do you work offline?").text,/run on this device/);
 });

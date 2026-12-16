@@ -83,6 +83,7 @@ public final class MainActivity extends Activity {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCallback);
         }
         if (state == null) rememberShare(getIntent());
+        else pendingShare = state.getParcelable("pending-share");
 
         if (!modernWebView()) {
             showMessage("Update Android System WebView", "PrepMallow requires Android System WebView version 110 or later. Update it on this device, then reopen PrepMallow.");
@@ -329,6 +330,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
+        if (pendingShare != null) state.putParcelable("pending-share", pendingShare);
         String url = web == null ? null : web.getUrl();
         if (url != null && url.startsWith(LocalWorkspace.HOME + "#")) {
             String route = url.substring(LocalWorkspace.HOME.length());
@@ -358,96 +360,8 @@ public final class MainActivity extends Activity {
         }
         closeWorkspace();
         io.shutdown();
-        pieKey=null; pieWorker.shutdownNow();
         if(pack!=null)pack.close();
         super.onDestroy();
-    }
-
-    private volatile String pieKey;
-    private final ExecutorService pieWorker = Executors.newSingleThreadExecutor();
-    private final java.util.concurrent.atomic.AtomicBoolean pieBusy = new java.util.concurrent.atomic.AtomicBoolean();
-
-    private void setupPie() {
-        if (isFinishing() || isDestroyed()) return;
-        android.widget.EditText key = new android.widget.EditText(this);
-        key.setHint("OpenRouter API key");
-        key.setSingleLine();
-        key.setSaveEnabled(false);
-        key.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
-        key.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        new android.app.AlertDialog.Builder(this).setTitle("Enable Qwen3.5 Flash?")
-            .setMessage("OpenRouter and its provider receive your question, up to two recent online exchanges and tool guidance including suggested settings. No selected files are sent. Avoid private details. API charges may apply. Your key stays in memory for this chat. Switching modes clears the chat.")
-            .setView(key).setNegativeButton("Stay offline",null)
-            .setPositiveButton("Enable", (dialog, which) -> {
-                String value=key.getText().toString().trim();
-                key.setText("");
-                if (!value.matches("[A-Za-z0-9._-]{12,256}")) {
-                    Toast.makeText(this,"Enter a valid OpenRouter key",Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                pieKey=value;
-                if(web!=null)web.evaluateJavascript("window.dispatchEvent(new Event('pie-enabled'))",null);
-            }).show();
-    }
-
-    private void pieResult(String id,String reply,String error) {
-        runOnUiThread(()->{
-            if(web==null || isDestroyed())return;
-            try {
-                JSONObject detail=new JSONObject().put("id",id).put("reply",reply).put("error",error);
-                web.evaluateJavascript("window.dispatchEvent(new CustomEvent('pie-result',{detail:"+detail+"}))",null);
-            } catch(org.json.JSONException ignored) {}
-        });
-    }
-
-    private static JSONObject message(String role,String text) throws org.json.JSONException {
-        return new JSONObject().put("role",role).put("content",text);
-    }
-
-    private void queryPie(String id,String payload,String key) {
-        javax.net.ssl.HttpsURLConnection connection=null;
-        try {
-            JSONObject data=new JSONObject(payload);
-            org.json.JSONArray messages=new org.json.JSONArray();
-            messages.put(message("system","You are Pie, PrepMallow's Android guide. Answer only app questions. Use the supplied catalog as facts. Never invent features, settings or actions. Say when unsure. Do not request keys or private content. Reply in the user's language in under 90 words, plain text. You cannot see files or execute actions.\n"+data.getString("context")));
-            org.json.JSONArray turns=data.getJSONArray("turns");
-            for(int i=0;i<Math.min(2,turns.length());i++){
-                JSONObject t=turns.getJSONObject(i);
-                messages.put(message("user",t.getString("question")));
-                messages.put(message("assistant",t.getString("answer")));
-            }
-            messages.put(message("user",data.getString("question")));
-            byte[] bytes=new JSONObject().put("model","qwen/qwen3.5-flash-02-23")
-                .put("messages",messages).put("max_tokens",350).put("temperature",0.2)
-                .put("reasoning",new JSONObject().put("enabled",false))
-                .toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
-            connection=(javax.net.ssl.HttpsURLConnection)new java.net.URL("https://openrouter.ai/api/v1/chat/completions").openConnection();
-            connection.setInstanceFollowRedirects(false);
-            connection.setUseCaches(false);
-            connection.setConnectTimeout(7000);connection.setReadTimeout(14000);
-            connection.setRequestMethod("POST");connection.setDoOutput(true);
-            connection.setRequestProperty("Authorization","Bearer "+key);
-            connection.setRequestProperty("Content-Type","application/json");
-            connection.setFixedLengthStreamingMode(bytes.length);
-            try(OutputStream out=connection.getOutputStream()){out.write(bytes);}
-            int status=connection.getResponseCode();
-            if(status!=200){
-                pieResult(id,null,status==401?"Key rejected":status==402?"Credit required":status==429?"Rate limit reached":"Provider error "+status);
-                return;
-            }
-            java.io.ByteArrayOutputStream buffer=new java.io.ByteArrayOutputStream();
-            try(java.io.InputStream in=connection.getInputStream()){
-                byte[] chunk=new byte[2048];int n;
-                while((n=in.read(chunk))!=-1){
-                    if(buffer.size()+n>65536)throw new IOException();
-                    buffer.write(chunk,0,n);
-                }
-            }
-            String answer=new JSONObject(buffer.toString("UTF-8")).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content").trim();
-            if(answer.isEmpty()||answer.equals("null"))throw new IOException();
-            pieResult(id,answer.substring(0,Math.min(2000,answer.length())),null);
-        } catch(Exception ignored){pieResult(id,null,"Qwen unavailable");}
-        finally {if(connection!=null)connection.disconnect();pieBusy.set(false);}
     }
 
     private PiePack pack;
@@ -468,45 +382,32 @@ public final class MainActivity extends Activity {
     public final class AndroidBridge {
         @JavascriptInterface public synchronized boolean takeIntro(){ boolean show=playIntro;playIntro=false;return show; }
         @JavascriptInterface public String piePackState(){
-            return supportsPieOnline()&&PieModel.NEON?pack.state():"unsupported";
+            return PieModel.NEON ? pack.state() : "unsupported";
         }
-        @JavascriptInterface public void installPiePack(){
-            if(!"missing".equals(piePackState()))return;
-            runOnUiThread(()->{
-                if(isDestroyed()||isFinishing())return;
-                new android.app.AlertDialog.Builder(MainActivity.this).setTitle("Download offline Pie?")
-                    .setMessage("SmolLM2 135M Instruct Q8 from Hugging Face (bartowski). About 145 MB, Apache 2.0. Use Wi-Fi and keep the app open. After download, chat works offline. Small models can be slow or wrong.")
-                    .setNegativeButton("Cancel",null).setPositiveButton("Download",(d,w)->{
-                        pack.download();packEvent("","download","Starting download…");
-                    }).show();
-            });
-        }
-        @JavascriptInterface public void removePiePack(){
-            runOnUiThread(()->{
-                if(isDestroyed()||isFinishing())return;
-                new android.app.AlertDialog.Builder(MainActivity.this).setTitle("Remove offline model?")
-                    .setMessage("Free about 145 MB. Quick answers remain available.")
-                    .setNegativeButton("Keep",null).setPositiveButton("Remove",(d,w)->pack.remove()).show();
-            });
+        @JavascriptInterface public String piePackMessage() { return pack.message(); }
+        @JavascriptInterface public void installPiePack() {
+            if (PieModel.NEON) pack.download();
         }
         @JavascriptInterface public void stopPiePack(){pack.stop();}
+        @JavascriptInterface public void clearPieContext(){pack.forget();}
         @JavascriptInterface public void askLocalPie(String id,String q,String facts,String history){
             if(!"ready".equals(piePackState())||q==null||facts==null||history==null||
-                q.length()>360||facts.length()>550||history.length()>250){
-                packEvent(id,"error","Pack unavailable");return;
+                q.length()>360||facts.length()>550||history.length()>6000){
+                packEvent(id,"error","PIE isn’t ready yet. Try again in a moment.");return;
             }
-            pack.ask(id,q,facts,history);
-        }
-
-        @JavascriptInterface public boolean supportsPieOnline(){ return checkSelfPermission(android.Manifest.permission.INTERNET)==android.content.pm.PackageManager.PERMISSION_GRANTED; }
-        @JavascriptInterface public void enablePie(){ if(supportsPieOnline()) runOnUiThread(MainActivity.this::setupPie); }
-        @JavascriptInterface public void disablePie(){ pieKey=null; }
-        @JavascriptInterface public void askPie(String id,String payload){
-            String key=pieKey;
-            if(key==null||payload==null||payload.length()>12000||!pieBusy.compareAndSet(false,true)){
-                pieResult(id,null,"Qwen unavailable");return;
+            try {
+                org.json.JSONArray previous = new org.json.JSONArray(history);
+                int count = Math.min(3, previous.length());
+                String[][] turns = new String[count][2];
+                for (int i = 0; i < count; i++) {
+                    JSONObject turn = previous.getJSONObject(previous.length() - count + i);
+                    turns[i][0] = turn.getString("question");
+                    turns[i][1] = turn.getString("answer");
+                }
+                pack.ask(id, q, facts, turns);
+            } catch (org.json.JSONException invalid) {
+                packEvent(id, "error", "Could not read this conversation. Clear chat and try again.");
             }
-            pieWorker.execute(()->queryPie(id,payload,key));
         }
 
         @JavascriptInterface public void ready() {

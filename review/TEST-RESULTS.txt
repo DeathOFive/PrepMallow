@@ -1,0 +1,129 @@
+PrepMallow PIE 3.1.4 private Android review
+16 December 2026
+
+The 3.1.3 Java path with the pinned model repeated the question with punctuation
+and emitted incomplete headings without punctuation. In 3.1.4 the first reply
+is generated locally from the file guide before returning from the form handler.
+This route avoids model latency. The model weights are unchanged.
+
+Tests against the assets extracted from the signed APK
+PASS immediate explanations, follow-up, no ambiguous execution, no model calls
+PASS WebP labelled JPG to same-pixel PNG (702, 1536) 248207 bytes
+PASS follow-up limit with preserved dimensions and JPEG (640, 480) 16123 bytes
+PASS advice to draft to real WebP 34942 bytes
+PASS impossible PNG target failed visibly, higher target kept PNG 248207 bytes
+PASS text → DOCX → PDF → compressed scan 13996 bytes
+PASS blocked echoed streams, repeated labels and unsupported number
+
+The PNG comparison uses the original decoded RGB values for this still image.
+PNG files can be larger than the input. The size limit is measured in decimal KB.
+
+Real model and interface, desktop JVM with simulated Android events
+What is the Bluebell budget? 
+Model The Bluebell project budget is 639 dollars. 
+Displayed The Bluebell project budget is 639 dollars.
+What is the deadline? 
+Model The deadline for submitting the finished report is May 9, 2023. 
+Displayed I couldn’t confirm an answer. The closest passage I found is below.
+
+Please submit the finished report before May 9.
+
+The second raw reply added a year absent from the input. The app rejected it.
+Number checks do not prove an answer is correct. Verify important source text.
+
+Host Java fixture
+PASS repeat, divergent prefix, mid-layer cancellation, cache reset
+PASS synthetic GGUF, BPE, turn roles, context budget, corrupt install, cancellation, generation, EOS
+
+Browser checks
+PASS WebP export, image OCR, cancellation, privacy review and no remote requests
+PASS responsive sidebar, draft, Android Back, stop, streaming, background reply and reset
+PASS draft, search, Back, Android Back, advanced settings
+PASS picker cancel, append and merge, verified text and order on 1001 pages
+PASS bounded previews, jump, retained last-page rotation, full PDF export
+PASS combined text extraction through page 1001
+PASS reverse 1001 pages
+PASS fixed split into 550 + 451 pages
+PASS on-device excerpt selection includes the final page
+PASS follow-up ranked new evidence without reopening the PDF
+PASS 300 ms pm-filter-forward pm-underline pm-press
+PASS 300 ms pm-filter-back
+PASS 300 ms pm-push pm-retreat
+PASS 300 ms pm-push pm-retreat
+PASS 300 ms pm-pop pm-return
+PASS 300 ms pm-pop pm-return
+PASS 300 ms pm-push pm-fade-in
+PASS 300 ms pm-pie-forward
+PASS 300 ms pm-pie-forward
+PASS 300 ms pm-pie-back
+PASS 300 ms pm-pie-back
+PASS 300 ms pm-drawer-out
+PASS 300 ms pm-push pm-retreat
+PASS 300 ms pm-rise
+PASS 300 ms pm-reorder
+PASS 300 ms pm-open
+PASS 300 ms pm-preview-forward
+PASS 300 ms pm-preview-back
+PASS 300 ms pm-preview-out
+PASS 300 ms pm-route-back
+PASS 300 ms pm-route-forward
+PASS 300 ms pm-route-back
+PASS reduced motion, keyboard focus and Android Back
+
+Node tests
+
+> prepmallow-android-workspace@3.1.4 test
+> node --test tests/*.test.mjs
+
+✔ Tool directory covers every document field and has unique actions (0.962263ms)
+✔ Plans keep page ranges and follow-up angles (3.483302ms)
+✔ Typed formats and Android file MIME types map to editable actions (0.852682ms)
+✔ Poll IDs are distinct, limited and compatible (0.315647ms)
+✔ All tools can be surfaced by a query and file-specific suggestions prioritize the goal (25.326538ms)
+✔ accepts only the exact local tool IDs offered to the model (1.892219ms)
+✔ First turn explains both formats with or without punctuation, no generation or confirmation (9.784725ms)
+✔ Explain builds on the answer, Yes never silently chooses a codec (3.382864ms)
+✔ All catalog titles route exactly and FAQs return their own answers directly (0.796638ms)
+✔ Advice offers an editable plan and keeps limits, dimensions and output on follow-up (1.942403ms)
+✔ Size requests with no input retain the requested limit through clarification (0.27034ms)
+✔ Content questions stay separate from commands and app questions (9.137227ms)
+✔ Uses advice appropriate to the selected kind and goal (0.40566ms)
+✔ No implied run for invalid settings, unsupported formats or cancelled actions (0.27042ms)
+✔ Model output guard screens prompt copies, loops, false successes and cutoffs (3.350637ms)
+✔ No unrelated guide or tool IDs in an open-ended prompt (0.367724ms)
+✔ Mislabeled still images stay blocked until relabelled, mixed and document conflicts cannot use the shortcut (1.52103ms)
+✔ Declared formats give Pie context without fabricating an attachment (2.533699ms)
+✔ Selected metadata excludes names and contents and checks the real header (1.563944ms)
+✔ Mixed batches use ZIP and Office documents retain their reported format (0.5141ms)
+✔ Every catalog entry has a working route and its published FAQ (15.728729ms)
+✔ Conversation preserves only compatible constraints (4.56262ms)
+✔ Paraphrases, ambiguity, safety and troubleshooting (2.084995ms)
+✔ Wait captions rotate without exposing progress or internal tool calls (1.234176ms)
+✔ Chat context stays small and contains the suggested action (0.786994ms)
+✔ English upload requests preserve units, size and codec (3.675758ms)
+✔ privacy check counts matches without returning personal values (0.873863ms)
+✔ a closer decoded candidate wins within the byte limit (0.753425ms)
+✔ file hints recognize headers and leave unknown formats undecided (0.300494ms)
+✔ automatic selection finds smaller candidate at highest tested quality (1.595961ms)
+✔ unlocked dimensions shrink until the actual byte limit is met (0.39225ms)
+✔ exact dimensions never silently shrink (0.626917ms)
+✔ requested codec is respected (0.277341ms)
+✔ wrong MIME from an unsupported encoder is rejected (0.213817ms)
+✔ cancellation prevents a result and releases the canvas adapter (0.362326ms)
+ℹ tests 35
+ℹ suites 0
+ℹ pass 35
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 276.871798
+
+Android package
+PASS APK v3 signature, 16 KB ZIP alignment, 265 matching web assets, ARM64 library
+SHA-256 57e0b92743d1174637616245264558374a6be026cf9a3034f46952509766045c
+Package com.saaimsohail.prepmallow.mobile.pie314
+Review certificate SHA-256 3c20e2a2ec81f41d34f843747d8dc9b513ea37ae8f6e3682af5a67d4847e6d2d
+
+Tests did not install the APK on a phone. The native ARM64 path, system pickers,
+startup download and actual mobile response times need hardware verification.

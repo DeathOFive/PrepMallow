@@ -1,10 +1,12 @@
 /* Copyright (C) 2026 Saaim Sohail
  * SPDX-License-Identifier: GPL-3.0-only
  */
-export type PageEdit = { index: number; rotation: number; keep: boolean; thumb?: string };
+export type PageEdit = { index: number; rotation: number; keep: boolean };
 export type ImageType = "image/jpeg" | "image/png" | "image/webp";
 
+import {documentDefaults} from "./doc-catalog.js";
 export const defaultSettings = {
+  ...documentDefaults,
   collageColumns: "2", collageCell: "800", collageGap: "16", collageFit: "contain",
   numberStart: "1", numberSize: "12",
   smartFormat: "auto", smartGray: false, workflowName: "", workflowZip: false, expectedDigest: "",

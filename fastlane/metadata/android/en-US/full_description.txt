@@ -1,4 +1,4 @@
-Get your files ready to send. PrepMallow 3.0 offers 24 local Android tools for photos, PDFs and ZIPs, with no account required.
+Get your files ready to send. PrepMallow PIE 3.1.4 offers 60 local Android tools for photos, PDFs, documents and ZIPs, with no account required.
 
 SmartPrep and workflows
 • Fit photos to a file size limit, optional exact dimensions and JPG or WebP output.
@@ -17,8 +17,8 @@ File utilities
 • Watermark photos or PDF pages, rename files in batches, create and open ZIP archives.
 • Check upload requirements and compare files against a trusted SHA-256 digest.
 
-Use Android's system file and folder pickers, incoming Share, Save As and outgoing Share. All tools are bundled locally. PrepMallow requests no Internet permission and includes no advertising or analytics SDKs.
+Use Android's system file and folder pickers, incoming Share, Save As and outgoing Share. All tools are bundled locally. Download the required 145 MB Pie model at first launch. File processing and local chat then work offline. PrepMallow includes no advertising or analytics SDKs.
 
-Requires Android 10 or newer and Android System WebView 110 or newer. Encrypted PDFs, password-protected ZIPs, ZIP64 and OCR of image-only scans are not supported on Android. The separate desktop CLI supports offline image OCR with locally installed Tesseract. A checksum match alone does not verify publisher identity.
+Requires Android 10 or newer and Android System WebView 110 or newer. You can open a protected PDF using its password and save an image-only copy. Scanned PDFs support printed English OCR in batches of up to 12 pages. Password-protected ZIPs and ZIP64 are unsupported. The separate desktop CLI supports offline image OCR with locally installed Tesseract. A checksum match alone does not verify publisher identity.
 
-PIE suggests tools for selected files and English requests. Review printed English text with offline OCR, look for sensitive text patterns, and save named photo workflows on this device.
+Ask PIE for file advice or describe the result you want. Review settings before processing a copy on your phone. Review printed English text with offline OCR, look for sensitive text patterns, and save named photo workflows on this device.

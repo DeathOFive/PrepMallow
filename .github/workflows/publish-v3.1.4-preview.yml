@@ -1,0 +1,41 @@
+name: Publish PIE 3.1.4 preview
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/publish-v3.1.4-preview.yml"]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'DeathOFive/PrepMallow' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Verify the reviewed files and publish the Android preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag=v3.1.4-preview
+          apk=PrepMallow-Pie-3.1.4-Review.apk
+          source=PrepMallow-Pie-3.1.4-Source.zip
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists. Leaving it untouched."
+            exit 0
+          fi
+          gh api "repos/$GH_REPO/git/blobs/f7b32d70c4fa9bec354f5451a8c0a934012da5df" --jq '.content' | base64 -d > "$apk"
+          gh api "repos/$GH_REPO/git/blobs/c94d37dd3746de92966d073374e16e9ccded8647" --jq '.content' | base64 -d > "$source"
+          echo "57e0b92743d1174637616245264558374a6be026cf9a3034f46952509766045c  $apk" > SHA256SUMS
+          echo "3196d05ddd72af1e079a113278b6ef7b6d7b5f6ad074a39fb7e5f5dba635d14d  $source" >> SHA256SUMS
+          sha256sum -c SHA256SUMS
+          unzip -tq "$apk"
+          unzip -tq "$source"
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$tools" verify --verbose --print-certs "$apk" > verification.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 3c20e2a2ec81f41d34f843747d8dc9b513ea37ae8f6e3682af5a67d4847e6d2d' verification.txt
+          "$(dirname "$tools")/aapt" dump badging "$apk" > badging.txt
+          grep -F "package: name='com.saaimsohail.prepmallow.mobile.pie314' versionCode='16' versionName='3.1.4-preview'" badging.txt
+          gh api "repos/$GH_REPO/contents/docs/release-3.1.4.md?ref=$GITHUB_SHA" --jq '.content' | base64 -d > notes.md
+          test -s notes.md
+          gh release create "$tag" "$apk" "$source" SHA256SUMS --target "$GITHUB_SHA" --title 'PrepMallow PIE 3.1.4 Preview' --notes-file notes.md --prerelease --latest=false

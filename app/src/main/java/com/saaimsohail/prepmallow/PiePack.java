@@ -18,24 +18,54 @@ final class PiePack {
     private final AtomicInteger epoch=new AtomicInteger();
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private volatile PieModel cached;
-    private volatile boolean downloading;
+    private volatile String state = "missing";
+    private volatile String message = "";
+    private void publish(String next, String detail) {
+        message = detail;
+        state = next;
+        sink.send("", "state", detail);
+    }
     PiePack(File dir,Sink sink){
         this.sink=sink;
         file=new File(dir,"pie-smol-135m-q8.gguf");
         temp=new File(dir,"pie-"+java.util.UUID.randomUUID()+".part");
         File[] leftovers=dir.listFiles((d,name)->name.startsWith("pie-")&&name.endsWith(".part"));
         if(leftovers!=null)for(File f:leftovers)if(System.currentTimeMillis()-f.lastModified()>3600000)f.delete();
+        if (file.isFile()) {
+            state = "checking";
+            worker.execute(this::checkInstalled);
+        }
     }
-    String state(){return downloading?"busy":file.isFile()?"ready":"missing";}
-    void stop(){epoch.incrementAndGet();cached=null;}
-    void close(){stop();worker.shutdownNow();}
-    void remove(){
+    String state() { return state; }
+    String message() { return message; }
+
+    private void checkInstalled() {
+        try (InputStream input = new BufferedInputStream(new FileInputStream(file))) {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] buffer = new byte[65536];
+            for (int n; (n = input.read(buffer)) != -1;) {
+                if (Thread.currentThread().isInterrupted()) return;
+                digest.update(buffer, 0, n);
+            }
+            verify(digest.digest());
+            cached = new PieModel(file);
+            publish("ready", "");
+        } catch (OutOfMemoryError error) {
+            publish("error", "Close other apps, then retry setup.");
+        } catch (Exception error) {
+            if (!Thread.currentThread().isInterrupted())
+                publish("error", "Your installed model could not be verified. Download a fresh copy.");
+        }
+    }
+    void stop(){epoch.incrementAndGet();}
+    void forget(){
+        if (!"ready".equals(state) || worker.isShutdown()) return;
         stop();
-        worker.execute(()->{
-            boolean ok=!file.exists()||file.delete();
-            sink.send("","state",ok?"Pack removed":"Could not remove the pack");
-        });
+        try {
+            worker.execute(()->{PieModel model=cached; if(model!=null)model.forget();});
+        } catch(RejectedExecutionException closing) { /* Activity has already closed. */ }
     }
+    void close(){stop();worker.shutdownNow();cached=null;}
     private boolean stopped(int task){return task!=epoch.get()||Thread.currentThread().isInterrupted();}
     static void verify(byte[] digest)throws IOException{
         StringBuilder s=new StringBuilder();
@@ -65,11 +95,13 @@ final class PiePack {
                         hash.update(buf,0,n);out.write(buf,0,n);
                         if(total/1000000!=shown){
                             shown=total/1000000;
-                            sink.send("","download",shown+" / 145 MB");
+                            message = shown+" / 145 MB";
+                            sink.send("","download",message);
                         }
                     }
                     out.getFD().sync();
                 }
+                publish("busy", "Verifying model…");
                 verify(hash.digest());
                 if(stopped(task))throw new InterruptedException();
                 PieModel parsed=new PieModel(temp);
@@ -82,16 +114,22 @@ final class PiePack {
         throw new IOException();
     }
     synchronized void download(){
-        if(downloading||file.exists())return;
-        downloading=true;int task=epoch.incrementAndGet();
-        worker.execute(()->{
-            String status="Ready for offline chat";
-            try{transfer(task);}
-            catch(Exception|OutOfMemoryError e){status=stopped(task)?"Download cancelled":"Pack unavailable. Check connection and 180 MB free storage, then retry.";}
-            finally{temp.delete();downloading=false;sink.send("","state",status);}
+        if (!state.equals("missing") && !state.equals("error")) return;
+        int task = epoch.incrementAndGet();
+        publish("busy", "Connecting…");
+        worker.execute(() -> {
+            try {
+                transfer(task);
+                if (!stopped(task)) publish("ready", "");
+            } catch (Exception | OutOfMemoryError failure) {
+                if (!stopped(task))
+                    publish("error", "Setup could not finish. Check your connection and allow 180 MB of free space, then retry.");
+            } finally {
+                temp.delete();
+            }
         });
     }
-    void ask(String id,String question,String facts,String history){
+    void ask(String id,String question,String facts,String[][] history){
         int task=epoch.incrementAndGet();
         worker.execute(()->{
             try{
@@ -102,9 +140,12 @@ final class PiePack {
                 String text=m.answer(question,facts,history,()->stopped(task)||System.nanoTime()>deadline,
                     part->{if(!stopped(task))sink.send(id,"partial",part);});
                 if(!stopped(task))sink.send(id,text.isEmpty()?"error":"done",text);
+            }catch(InterruptedException cancelled){
+                // User cancellation or the deadline leaves the loaded model usable.
+                if(!stopped(task))sink.send(id,"error","That took too long. Try a shorter question.");
             }catch(Exception|OutOfMemoryError|LinkageError e){
                 cached=null;
-                if(!stopped(task))sink.send(id,"error","Local generation unavailable");
+                if(!stopped(task))sink.send(id,"error","PIE couldn’t answer. Try again.");
             }
         });
     }

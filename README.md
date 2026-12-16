@@ -1,11 +1,3 @@
-> 3.0.5 uses dark glass throughout and a longer opening sequence. See [launch notes](LAUNCH.md).
-
-> For 3.0.4 see [launch animation and home screen](LAUNCH.md).
-
-> 3.0.3 refreshes the Android interface. The offline pack, installation steps and limitations from 3.0.2 still apply. See [UI-REVIEW.md](UI-REVIEW.md).
-
-> For the 3.0.2 ARM64 preview read [PIE-OFFLINE.md](PIE-OFFLINE.md) first.
-
 <div align="center">
   <img src="fastlane/metadata/android/en-US/images/icon.png" width="112" height="112" alt="PrepMallow official app icon" />
   <h1>PrepMallow</h1>
@@ -17,6 +9,12 @@
 
 **Original creator and upstream maintainer:** [Saaim Sohail (@DeathOFive)](https://github.com/DeathOFive). Copyright (C) 2026 Saaim Sohail and respective contributors. This is the canonical PrepMallow repository. Independent forks are welcome under GPL-3.0-only; see [NOTICE](NOTICE) and the [project branding policy](TRADEMARK.md) to distinguish unofficial builds from official releases.
 
+## [PrepMallow PIE 3.1.4 • Android preview](https://github.com/DeathOFive/PrepMallow/releases/tag/v3.1.4-preview)
+
+Ask “Lossy or lossless?” for an immediate explanation and recommended formats. Then try “Make this JPEG 640 × 480 under 100 KB” and “Actually 65 KB”. PIE keeps your dimensions and format, adjusts the size limit and lets you review the settings before processing a copy.
+
+This ARM64 preview has 60 tools. The local model needs a one-time download of about 145 MB. Read the [installation and update notes](PIE-OFFLINE.md) before installing. Android 10+ and WebView 110+ are required.
+
 ## Built for the moment a website says “your file is too large”
 
 Need a JPEG under 200 KB at exactly 600 × 600 pixels? Need to combine document photos into a PDF or remove location metadata before sharing? PrepMallow brings the file preparation steps together in a local workspace.
@@ -24,7 +22,8 @@ Need a JPEG under 200 KB at exactly 600 × 600 pixels? Need to combine document 
 | Where | Get started |
 | --- | --- |
 | Browser | [Open the web tools](https://saaimsohail.com/prepmallow/) |
-| Android | [Download PrepMallow v2.0.0](https://github.com/DeathOFive/PrepMallow/releases/tag/v2.0.0) or [build the current source](BUILDING.md) |
+| Android preview | [PIE 3.1.4 for ARM64](https://github.com/DeathOFive/PrepMallow/releases/tag/v3.1.4-preview) |
+| Android stable | [Download PrepMallow v2.0.0](https://github.com/DeathOFive/PrepMallow/releases/tag/v2.0.0) or [build the current source](BUILDING.md) |
 | Developers and AI agents | [Try the local JSON CLI](cli/README.md) (development preview) |
 
 ## Android interface
@@ -43,16 +42,17 @@ Need a JPEG under 200 KB at exactly 600 × 600 pixels? Need to combine document 
 | Photos | Target-size compression, resize, format conversion (including HEIC input), crop, rotate, flip, collage, metadata removal |
 | PDFs | Photos to PDF, merge, reorder, rotate, extract pages, split, render to images, compress scans, page numbers, extract selectable text |
 | File utilities | Watermark, batch rename, create and extract ZIPs, inspect file details and upload limits |
-| New in 2.0 | SmartPrep, reusable photo workflows, local SHA-256 comparison |
+| Documents | Convert Word and text files, extract text with OCR, compare documents, summarize and export copies |
+| Workflows | SmartPrep, reusable photo workflows, local SHA-256 comparison |
 
-The release variant bundles its workspace locally and requests no Internet permission. The Pie preview includes optional online chat. See PIE-REVIEW.md. It has no accounts, advertising or analytics SDKs. The web tools process selected files in your browser; the separately hosted website may not have every Android feature.
+The Android preview downloads and verifies the required PIE model on first use. Local chat and file processing then work offline. See [Pie setup](PIE-OFFLINE.md). It has no accounts, advertising or analytics SDKs. The web tools process selected files in your browser; the separately hosted website may not have every Android feature.
 
-## PrepMallow 3.0 development
+## PrepMallow 3.1.4 preview
 
-The preview source adds PIE recommendations and English commands, local image OCR,
+This preview includes PIE recommendations and English commands, local image OCR,
 sensitive-text checks, named workflow presets, and a desktop MCP adapter. See the
 [V3 implementation and test notes](docs/v3-review.md). The APK built with
-`assembleDebug` uses the separate `.piechat` application ID.
+`assembleDebug` uses the separate `.piechat` application ID suffix.
 
 ## PrepMallow 2.0
 

@@ -1,7 +1,8 @@
 /* Copyright (C) 2026 Saaim Sohail
  * SPDX-License-Identifier: GPL-3.0-only
  */
-export type Group = "Images" | "PDF" | "File utilities";
+import {documentTools} from "./doc-catalog.js";
+export type Group = "Documents" | "Images" | "PDF" | "File utilities";
 export type Intake = "image" | "pdf" | "zip" | "visual" | "any";
 
 export type Tool = {
@@ -16,6 +17,10 @@ export type Tool = {
   steps: [string, string, string];
   faq: [string, string];
   single?: boolean;
+  accepts?: string[];
+  fields?: string[];
+  minimum?: number;
+  maximum?: number;
   related?: string[];
 };
 
@@ -40,7 +45,7 @@ const newTools: Tool[] = [
     },
     {
         slug: "photo-workflow", group: "Images", title: "Photo workflows",
-        short: "Prepare, rename and package photos in one run.",
+        short: "Resize and rename photos in one go.",
         seoTitle: "Batch Photo Preparation Workflow",
         description: "Combine optional grayscale and watermarking with SmartPrep size and dimension checks, sequential names, and ZIP packaging. Save your recipe on this device.",
         intake: "image", action: "Run workflow",
@@ -50,7 +55,7 @@ const newTools: Tool[] = [
     },
     {
         slug: "verify-download", group: "File utilities", title: "Verify a download",
-        short: "Compare a local file against a trusted SHA-256.",
+        short: "Check a download against its original code.",
         seoTitle: "Verify a File SHA-256 Checksum",
         description: "Paste the expected SHA-256 from a trusted publisher and compare a selected file locally. A matching hash proves byte equality, not publisher identity.",
         intake: "any", single: true, action: "Verify checksum",
@@ -59,8 +64,8 @@ const newTools: Tool[] = [
         related: ["check-file", "create-zip"],
     },
     {
-        slug: "smart-prep", group: "Images", title: "SmartPrep · Fit upload requirements",
-        short: "Make upload-ready photos in one step.",
+        slug: "smart-prep", group: "Images", title: "SmartPrep",
+        short: "Fit a photo to an upload form.",
         seoTitle: "Prepare Images for an Upload Size and Dimensions",
         description: "Enter a maximum file size, optional exact dimensions, and required format. SmartPrep compares supported encoders, creates fresh image copies, and checks the results before saving.",
         intake: "image", action: "Prepare photos",
@@ -80,7 +85,7 @@ const newTools: Tool[] = [
     },
     {
         slug: "number-pdf", group: "PDF", title: "Add PDF page numbers",
-        short: "Number pages without turning text into images.",
+        short: "Add numbers and keep the text selectable.",
         seoTitle: "Add Page Numbers to a PDF",
         description: "Add centered footer numbers to all or selected pages, with a custom starting number and text size. Review pages that already have footer content.",
         intake: "pdf", single: true, action: "Add page numbers",
@@ -135,7 +140,7 @@ const newTools: Tool[] = [
         slug: "open-zip",
         group: "File utilities",
         title: "Open a ZIP",
-        short: "Browse an archive and extract selected files.",
+        short: "Pick files to take out of a ZIP.",
         seoTitle: "Open ZIP Files & Extract Selected Files",
         description: "Browse the files and folders in a ZIP, filter by name, and download only the entries you select. Selected files can also be packed into a new ZIP.",
         intake: "zip",
@@ -238,7 +243,7 @@ export const searchKeywords: Record<string, string> = {
 export const tools = upgradeCatalog([
   {
     slug: "compress-image", group: "Images", title: "Compress images",
-    short: "Fit a photo under a KB limit.",
+    short: "Make a photo small enough to upload.",
     seoTitle: "Compress Image to a Target Size in KB",
     description: "Shrink JPG, PNG, WebP and HEIC photos to a maximum file size, such as 50 KB, 100 KB or 200 KB. Set exact pixel dimensions too, and compare the result before downloading.",
     intake: "image", action: "Compress images",
@@ -247,7 +252,7 @@ export const tools = upgradeCatalog([
   },
   {
     slug: "resize-image", group: "Images", title: "Resize images",
-    short: "Get the right pixel dimensions.",
+    short: "Set the width and height of a photo.",
     seoTitle: "Resize Image by Width and Height",
     description: "Resize a photo to exact pixel dimensions or fit it inside a box. Choose centered crop, padding or proportional scaling and export as JPG, PNG or WebP.",
     intake: "image", action: "Resize images",
@@ -301,7 +306,7 @@ export const tools = upgradeCatalog([
   },
   {
     slug: "compress-pdf", group: "PDF", title: "Compress scanned PDFs",
-    short: "Make scan-heavy PDFs smaller.",
+    short: "Shrink a PDF made from scans.",
     seoTitle: "Compress Scanned PDFs in Your Browser",
     description: "Reduce the size of PDFs made from scans or photos. Choose image detail and optional grayscale, then compare the new file size.",
     intake: "pdf", action: "Compress PDFs",
@@ -319,7 +324,7 @@ export const tools = upgradeCatalog([
   },
   {
     slug: "remove-image-metadata", group: "Images", title: "Remove photo metadata",
-    short: "Share a copy without embedded GPS.",
+    short: "Share a copy without the location.",
     seoTitle: "Remove EXIF and GPS Metadata From Photos",
     description: "Create fresh copies of photos without their original EXIF, GPS and camera information. Review the photo and download a clean copy.",
     intake: "image", action: "Clean photos",
@@ -346,7 +351,7 @@ export const tools = upgradeCatalog([
   },
   {
     slug: "check-file", group: "File utilities", title: "Check file details",
-    short: "Verify file size, type and dimensions.",
+    short: "Check a file’s size, format and dimensions.",
     seoTitle: "Check File Size, Image Dimensions and PDF Pages",
     description: "Check whether a file fits a size cap, type or exact image dimensions. See image dimensions and PDF page counts without uploading your files.",
     intake: "any", action: "Check files",
@@ -355,7 +360,8 @@ export const tools = upgradeCatalog([
   },
 ]);
 
-export const groups: Group[] = ["Images", "PDF", "File utilities"];
+export const groups: Group[] = ["Images", "PDF", "Documents", "File utilities"];
+tools.push(...documentTools as Tool[]);
 export const toolBySlug = (slug: string) => tools.find((tool) => tool.slug === slug);
 
 export const brand = "PrepMallow";

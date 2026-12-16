@@ -5,7 +5,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowRight, ArrowUp, FileText, GripVertical, ImageIcon, LoaderCircle, LockKeyhole, Plus, Sparkles, Upload, X } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, FileText, GripVertical, ImageIcon, LoaderCircle, LockKeyhole, Plus, FileSearch, Upload, X } from "lucide-react";
 import { fileKindLabel, type Tool } from "../lib/catalog";
 import { android, chooseFiles } from "../android-bridge";
 import { accepts, allowsEmpty, fileSize, handoffFiles, kindOf, localGet, localSet, MAX_FILE_BYTES, MAX_FILES, MAX_TOTAL_BYTES,
@@ -13,7 +13,11 @@ import { accepts, allowsEmpty, fileSize, handoffFiles, kindOf, localGet, localSe
 import { defaultSettings, reusableSettings, type PageEdit, type Settings } from "../lib/settings";
 import { renamePreview as plannedNames } from "../lib/file-tools";
 import type { RunResult } from "../lib/run-tool";
+import { useReorder } from "../lib/motion";
 import { PageOrganizer } from "./page-organizer";
+import { documentType } from "../lib/pie-files.js";
+import { PieWait } from "./pie-wait";
+import { DocumentFields } from "./document-fields.js";
 import { RecipeShelf } from "./recipe-shelf";
 import { Results } from "./results";
 import { ToolOptions } from "./tool-options";
@@ -56,11 +60,11 @@ export function Workbench({ tool, intent }: { tool: Tool; intent?: Partial<Setti
   const resultsAnchor = useRef<HTMLDivElement>(null);
   const [interactive, setInteractive] = useState(false);
   const [entries, setEntries] = useState<Entry[]>([]);
+  const fileList = useReorder<HTMLUListElement>(entries.map(entry => entry.id).join(","));
   const [settings, setSettings] = useState(() => ({ ...startingSettings(slug), ...intent }));
   const [pages, setPages] = useState<PageEdit[]>([]);
   const [loadingPages, setLoadingPages] = useState(false);
   const [pageError, setPageError] = useState("");
-  const [previewError, setPreviewError] = useState(false);
   const [loadingSample, setLoadingSample] = useState(false);
   const [pickingFiles, setPickingFiles] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -81,7 +85,9 @@ export function Workbench({ tool, intent }: { tool: Tool; intent?: Partial<Setti
     let bytes = next.reduce((sum, entry) => sum + entry.file.size, 0);
     for (const file of newFiles) {
       const kind = kindOf(file);
-      if (!accepts(tool.intake, kind)) {
+      if (tool.accepts && !tool.accepts.includes(documentType(file))) {
+        messages.push(file.name + " · Choose " + tool.accepts.join(", ").toUpperCase() + ".");
+      } else if (!accepts(tool.intake, kind)) {
         messages.push(file.name + " · Choose a supported " + fileLabel + ".");
       } else if ((file.size === 0 && !allowsEmpty(slug)) || file.size > MAX_FILE_BYTES) {
         messages.push(file.name + " · Choose a " + (allowsEmpty(slug) ? "" : "non-empty ") + "file up to 80 MB.");
@@ -126,6 +132,7 @@ export function Workbench({ tool, intent }: { tool: Tool; intent?: Partial<Setti
 
   useEffect(() => {
     const paste = (event: ClipboardEvent) => {
+      if (document.querySelector("#pie-drawer[open]")) return;
       const pasted = Array.from(event.clipboardData?.files || []).filter((file) => accepts(tool.intake, kindOf(file)));
       if (pasted.length && !controller.current) { event.preventDefault(); addFiles(pasted); }
     };
@@ -148,20 +155,14 @@ export function Workbench({ tool, intent }: { tool: Tool; intent?: Partial<Setti
     const preparation = new AbortController();
     setPages([]);
     setPageError("");
-    setPreviewError(false);
     setLoadingPages(true);
     const load = async () => {
       try {
-        const { MAX_ORGANIZE_PAGES, pdfPageCount, pageThumbnails } = await import("../lib/pdfs");
+        const { pdfPageCount } = await import("../lib/pdfs");
         const count = await pdfPageCount(documentEntry.file);
         if (preparation.signal.aborted) return;
-        if (!count || count > MAX_ORGANIZE_PAGES) throw new Error("Choose a PDF with 1 to 100 pages to organize.");
+        if (!count) throw new Error("This PDF has no pages.");
         setPages(Array.from({ length: count }, (_, index) => ({ index, keep: true, rotation: 0 })));
-        setLoadingPages(false);
-        await pageThumbnails(documentEntry.file, (index, thumb) => {
-          if (preparation.signal.aborted) return;
-          setPages((current) => current.map((page) => page.index === index ? { ...page, thumb } : page));
-        }, preparation.signal).catch(() => { if (!preparation.signal.aborted) setPreviewError(true); });
       } catch (error) {
         if (!preparation.signal.aborted) setPageError((error as Error).message);
       } finally {
@@ -232,10 +233,10 @@ export function Workbench({ tool, intent }: { tool: Tool; intent?: Partial<Setti
     setBusy(true);
     setResult(null);
     setError("");
-    setStatus("Preparing your files");
+    setStatus("");
     try {
       const { runTool } = await import("../lib/run-tool");
-      const response = await runTool(slug, entries, settings, pages, setStatus, current.signal, archive.selection);
+      const response = await runTool(slug, entries, settings, pages, () => {}, current.signal, archive.selection);
       current.signal.throwIfAborted();
       setResult(response);
       setStatus(response.items.length ? "Done" : "Check the results for details");
@@ -262,10 +263,11 @@ export function Workbench({ tool, intent }: { tool: Tool; intent?: Partial<Setti
     && (slug !== "organize-pdf" || (!loadingPages && !pageError && pages.some((page) => page.keep)))
     && (slug !== "open-zip" || archive.selection.length > 0);
 
-  return <section className="workspace" aria-label={tool.title + " workspace"}>
+  const settingsAvailable = !tool.accepts || !!tool.fields?.length || !!reuse;
+  return <section className="workspace" data-has-files={!!entries.length} data-has-output={!!result?.items.some(item => item.blob)} aria-label={tool.title + " workspace"}>
     <form className="work-grid" onSubmit={run}>
       <div className="work-files">
-        <div className="work-label"><span className="step-badge">01</span><h2>Your files</h2>{entries.length > 0 &&
+        <div className="work-label"><span className="step-badge">01</span><h2>{entries.length ? "Your files" : tool.single ? "Add a " + fileLabel : "Add files"}</h2>{entries.length > 0 &&
           <button className="link-button clear-files" type="button" disabled={busy} onClick={() => changeEntries([])}>Clear all</button>}</div>
         <div className={"file-drop" + (dragging ? " drag-active" : "") + (entries.length ? " file-drop-small" : "")}
           onDragOver={(event) => { if (!busy && event.dataTransfer.types.includes("Files")) { event.preventDefault(); setDragging(true); } }}
@@ -276,14 +278,13 @@ export function Workbench({ tool, intent }: { tool: Tool; intent?: Partial<Setti
             onChange={(event) => { addFiles(Array.from(event.currentTarget.files || [])); event.currentTarget.value = ""; }} />
           {entries.length === 0 ? <>
             <span className="upload-icon"><Upload size={24} /></span>
-            <h3>{pickingFiles ? "Opening files…" : tool.single ? "Add a " + fileLabel : "Add files"}</h3>
-            <p>{formatHelp[tool.intake]}</p>
+            <p>{tool.accepts?.join(", ").toUpperCase() || formatHelp[tool.intake]}</p>
             <button type="button" className="button button-dark" disabled={!interactive || loadingSample || pickingFiles} onClick={() => openPicker()}>
-              Choose {tool.single ? fileLabel : "files"} <Plus size={17} />
+              {pickingFiles ? "Opening files…" : "Choose " + (tool.single ? fileLabel : "files")} <Plus size={17} />
             </button>
-            <button className="link-button sample-button" type="button" disabled={!interactive || loadingSample || pickingFiles} onClick={useSample}>
-              {loadingSample ? <LoaderCircle size={14} className="spin" /> : <Sparkles size={14} />} {loadingSample ? "Loading sample…" : "Try a sample"}
-            </button>
+            {!tool.accepts && <button className="link-button sample-button" type="button" disabled={!interactive || loadingSample || pickingFiles} onClick={useSample}>
+              {loadingSample ? <LoaderCircle size={14} className="spin" /> : <FileSearch size={14} />} {loadingSample ? "Loading sample…" : "Try a sample"}
+            </button>}
           </> : <button type="button" className="link-button" disabled={busy || pickingFiles} onClick={() => openPicker()}>
             <Plus size={17} /> {tool.single ? "Choose a different " + fileLabel : "Add more files"}
           </button>}
@@ -292,7 +293,7 @@ export function Workbench({ tool, intent }: { tool: Tool; intent?: Partial<Setti
         {slug === "create-zip" && <FolderPicker disabled={!interactive || busy || loadingSample || pickingFiles}
           onFiles={addFiles} onChooseFolder={android ? () => openPicker(true) : undefined} />}
         {fileMessages.length > 0 && <ul className="notice notice-error upload-messages" role="alert">{fileMessages.map((message, i) => <li key={i}>{message}</li>)}</ul>}
-        {entries.length > 0 && <ul className="entries" aria-label="Selected files">
+        {entries.length > 0 && <ul ref={fileList} className="entries" aria-label="Selected files">
           {entries.map((entry, index) => <li key={entry.id} className="entry"
             onDragOver={(event) => { if (!busy && event.dataTransfer.types.includes("application/x-prepmallow-entry")) event.preventDefault(); }}
             onDrop={(event) => {
@@ -325,28 +326,31 @@ export function Workbench({ tool, intent }: { tool: Tool; intent?: Partial<Setti
         {slug === "crop-image" && entries[0] && <CropPreview key={entries[0].id} file={entries[0].file} settings={settings} busy={busy} update={updateSettings} />}
         {documentEntry && loadingPages && <p className="field-note" role="status"><LoaderCircle size={16} className="spin" /> Reading pages…</p>}
         {documentEntry && pageError && <p className="notice notice-error" role="alert">{pageError}</p>}
-        {documentEntry && previewError && <p className="notice">Thumbnails could not load. You can still edit pages by number.</p>}
-        {documentEntry && pages.length > 0 && <PageOrganizer key={documentEntry.id} pages={pages} busy={busy}
+        {documentEntry && pages.length > 0 && <PageOrganizer key={documentEntry.id} file={documentEntry.file} pages={pages} busy={busy}
           onChange={(update) => { setPages(update); setResult(null); setError(""); setStatus(""); }} />}
       </div>
 
       <div className="work-options">
+        {settingsAvailable && <>
         <div className="work-label"><span className="step-badge">02</span><h2>Settings</h2></div>
         <fieldset className="option-fields" disabled={busy} aria-label="Output settings">
-          <ToolOptions slug={slug} settings={settings} update={updateSettings} />
+          {tool.accepts ? <DocumentFields key={entries[0]?.id || "empty"} tool={tool} file={entries[0]?.file} settings={settings} update={updateSettings} /> :
+            <ToolOptions slug={slug} settings={settings} update={updateSettings} />}
           {slug === "photo-workflow" && <RecipeShelf settings={settings} update={updateSettings} />}
           {reuse && <label className="check-setting remember-setting">
             <input type="checkbox" checked={remember} onChange={(event) => { setRemember(event.target.checked); saveSettings(settings, event.target.checked); }} />
             <span>Remember settings on this device</span>
           </label>}
         </fieldset>
+        </>}
         <div className="run-panel">
-          <button className="button button-primary run-button" type="submit" disabled={!ready}>
-            {busy ? <><LoaderCircle size={18} className="spin" /> Working…</> : <>{tool.action} <ArrowRight size={18} /></>}
+          {busy && <PieWait mode="file" />}
+          <button hidden={busy} className="button button-primary run-button" type="submit" disabled={!ready}>
+            {tool.action} <ArrowRight size={18} />
           </button>
-          <p className="run-privacy"><LockKeyhole size={14} /> Runs on your device</p>
-          {status && <p className="work-status" role="status">{status}</p>}
-          {busy && <button className="link-button cancel-button" type="button" onClick={() => controller.current?.abort()}>Stop processing</button>}
+          {!busy && <p className="run-privacy"><LockKeyhole size={14} /> Runs on your device</p>}
+          {status && !busy && <p className="work-status" role="status">{status}</p>}
+          {busy && <button className="link-button cancel-button" type="button" onClick={() => controller.current?.abort()}>Stop</button>}
         </div>
         {error && <p className="notice notice-error" role="alert">{error}</p>}
       </div>

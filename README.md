@@ -51,7 +51,7 @@ The Android preview downloads and verifies the required PIE model on first use. 
 
 This release includes PIE recommendations and English commands, local image OCR,
 sensitive-text checks, named workflow presets, and a desktop MCP adapter. See the
-[V3 implementation and test notes](docs/v3-review.md). The release APK is signed with the PrepMallow 2027 release certificate. The release build uses the stable application ID `com.saaimsohail.prepmallow.mobile`.
+[V3 implementation and test notes](docs/v3-review.md). The supplied 3.1.4 APK is signed with the PrepMallow 2027 release certificate; see the signing-key reset notes below.
 
 ## PrepMallow 2.0
 

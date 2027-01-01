@@ -9,7 +9,7 @@
 
 **Original creator and upstream maintainer:** [Saaim Sohail (@DeathOFive)](https://github.com/DeathOFive). Copyright (C) 2026 Saaim Sohail and respective contributors. This is the canonical PrepMallow repository. Independent forks are welcome under GPL-3.0-only; see [NOTICE](NOTICE) and the [project branding policy](TRADEMARK.md) to distinguish unofficial builds from official releases.
 
-## [PrepMallow PIE 3.1.4 • Android preview](https://github.com/DeathOFive/PrepMallow/releases/tag/v3.1.4-preview)
+## [PrepMallow PIE 3.1.4 • Android](https://github.com/DeathOFive/PrepMallow/releases/tag/v3.1.4)
 
 Ask “Lossy or lossless?” for an immediate explanation and recommended formats. Then try “Make this JPEG 640 × 480 under 100 KB” and “Actually 65 KB”. PIE keeps your dimensions and format, adjusts the size limit and lets you review the settings before processing a copy.
 
@@ -22,7 +22,7 @@ Need a JPEG under 200 KB at exactly 600 × 600 pixels? Need to combine document 
 | Where | Get started |
 | --- | --- |
 | Browser | [Open the web tools](https://saaimsohail.com/prepmallow/) |
-| Android preview | [PIE 3.1.4 for ARM64](https://github.com/DeathOFive/PrepMallow/releases/tag/v3.1.4-preview) |
+| Android | [PIE 3.1.4 for ARM64](https://github.com/DeathOFive/PrepMallow/releases/tag/v3.1.4) |
 | Android stable | [Download PrepMallow v2.0.0](https://github.com/DeathOFive/PrepMallow/releases/tag/v2.0.0) or [build the current source](BUILDING.md) |
 | Developers and AI agents | [Try the local JSON CLI](cli/README.md) (development preview) |
 
@@ -47,12 +47,11 @@ Need a JPEG under 200 KB at exactly 600 × 600 pixels? Need to combine document 
 
 The Android preview downloads and verifies the required PIE model on first use. Local chat and file processing then work offline. See [Pie setup](PIE-OFFLINE.md). It has no accounts, advertising or analytics SDKs. The web tools process selected files in your browser; the separately hosted website may not have every Android feature.
 
-## PrepMallow 3.1.4 preview
+## PrepMallow 3.1.4
 
-This preview includes PIE recommendations and English commands, local image OCR,
+This release includes PIE recommendations and English commands, local image OCR,
 sensitive-text checks, named workflow presets, and a desktop MCP adapter. See the
-[V3 implementation and test notes](docs/v3-review.md). The APK built with
-`assembleDebug` uses the separate `.piechat` application ID suffix.
+[V3 implementation and test notes](docs/v3-review.md). The release APK is signed with the PrepMallow 2027 release certificate. The release build uses the stable application ID `com.saaimsohail.prepmallow.mobile`.
 
 ## PrepMallow 2.0
 
@@ -76,6 +75,14 @@ Requires Android 10+ and Android System WebView 110+. Download the signed APK fr
 The signing key for the v1.0.1 GitHub APK was lost when its build workspace was cleaned up. PrepMallow 2.0.0 uses a new signing key and keeps the same app ID. Android requires a fresh install, including for users who installed the v1.0.1 APK from the historical v1.1.0 release.
 
 Save anything you want to keep outside the app before uninstalling v1.0.1. Uninstalling removes app settings and files stored inside the app. Files already saved to shared storage, such as Downloads, stay on your device. Then install the signed v2.0.0 APK. [Get it on GitHub](https://github.com/DeathOFive/PrepMallow/releases/tag/v2.0.0).
+
+### PrepMallow 3.1.4 signing-key reset
+
+The previous release keystore password could not be recovered. PrepMallow 3.1.4 is therefore signed with a newly generated PKCS12 release keystore. Its signing certificate SHA-256 fingerprint is:
+
+`46:95:A4:1F:FB:D1:39:39:00:CD:F5:33:DF:7E:46:77:AE:95:B2:78:F8:C5:FB:97:D9:AC:D9:5F:64:E2:F8:4C`
+
+Android only permits an in-place update when the signing certificate matches the installed app. Because this certificate is new, users of earlier PrepMallow APKs signed with a different key must back up any app-private data, uninstall the earlier app, and then install 3.1.4. Files saved in shared storage remain available. The new keystore and its password must be backed up securely; neither belongs in this repository.
 
 F-Droid packaging is requested, not approved: [tracking request #4865](https://gitlab.com/fdroid/rfp/-/work_items/4865) · [packaging notes](FDROID.md).
 

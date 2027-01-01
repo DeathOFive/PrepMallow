@@ -96,7 +96,17 @@ function startingSettings(slug: string): Settings {
   return { ...defaultSettings };
 }
 
-export function Workbench({ tool, intent }: { tool: Tool; intent?: Partial<Settings> }) {
+export function Workbench({
+  tool,
+  intent,
+  initialFiles,
+  onConsumedInitial,
+}: {
+  tool: Tool;
+  intent?: Partial<Settings>;
+  initialFiles?: File[];
+  onConsumedInitial?: () => void;
+}) {
   const { slug } = tool;
   const router = useRouter();
   const picker = useRef<HTMLInputElement>(null);
@@ -165,7 +175,14 @@ export function Workbench({ tool, intent }: { tool: Tool; intent?: Partial<Setti
     setFileMessages(messages);
   }, [entries, fileLabel, slug, tool.intake, tool.single, tool.accepts, settings.scanPageLimit]);
 
-  useEffect(() => { setInteractive(true); }, []);
+  useEffect(() => {
+    setInteractive(true);
+    if (initialFiles && initialFiles.length > 0) {
+      addFiles(initialFiles);
+      onConsumedInitial?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const incoming = receiveFiles(slug);
@@ -379,12 +396,7 @@ export function Workbench({ tool, intent }: { tool: Tool; intent?: Partial<Setti
           </div>
 
           {/* Primary file input stays FIRST inside .workspace for browser test & keyboard parity */}
-          <div
-            className={"file-drop" + (dragging ? " drag-active" : "") + (entries.length ? " file-drop-small pm-drop-collapsed" : "")}
-            onDragOver={(event) => { if (!busy && event.dataTransfer.types.includes("Files")) { event.preventDefault(); setDragging(true); } }}
-            onDragLeave={(event) => { if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setDragging(false); }}
-            onDrop={(event) => { event.preventDefault(); setDragging(false); if (!busy) addFiles(Array.from(event.dataTransfer.files)); }}
-          >
+          {usesScannerStudio && entries.length === 0 ? (
             <input
               ref={picker}
               type="file"
@@ -394,44 +406,63 @@ export function Workbench({ tool, intent }: { tool: Tool; intent?: Partial<Setti
               disabled={!interactive || busy || loadingSample}
               onChange={(event) => { addFiles(Array.from(event.currentTarget.files || [])); event.currentTarget.value = ""; }}
             />
-            {entries.length === 0 ? (
-              <>
-                <span className="upload-icon"><Upload size={24} /></span>
-                <p>{tool.accepts?.join(", ").toUpperCase() || formatHelp[tool.intake]}</p>
-                <button
-                  type="button"
-                  className="button button-dark"
-                  disabled={!interactive || loadingSample || pickingFiles}
-                  onClick={() => openPicker()}
-                >
-                  {pickingFiles ? "Opening files…" : "Choose " + (tool.single ? fileLabel : "files")} <Plus size={17} />
-                </button>
-                {!tool.accepts && (
-                  <button
-                    className="link-button sample-button"
-                    type="button"
-                    disabled={!interactive || loadingSample || pickingFiles}
-                    onClick={useSample}
-                  >
-                    {loadingSample ? <LoaderCircle size={14} className="spin" /> : <FileSearch size={14} />}{" "}
-                    {loadingSample ? "Loading sample…" : "Try a sample"}
-                  </button>
+          ) : (
+            <>
+              <div
+                className={"file-drop" + (dragging ? " drag-active" : "") + (entries.length ? " file-drop-small pm-drop-collapsed" : "")}
+                onDragOver={(event) => { if (!busy && event.dataTransfer.types.includes("Files")) { event.preventDefault(); setDragging(true); } }}
+                onDragLeave={(event) => { if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setDragging(false); }}
+                onDrop={(event) => { event.preventDefault(); setDragging(false); if (!busy) addFiles(Array.from(event.dataTransfer.files)); }}
+              >
+                <input
+                  ref={picker}
+                  type="file"
+                  hidden
+                  accept={pickerAccept[tool.intake]}
+                  multiple={!tool.single}
+                  disabled={!interactive || busy || loadingSample}
+                  onChange={(event) => { addFiles(Array.from(event.currentTarget.files || [])); event.currentTarget.value = ""; }}
+                />
+                {entries.length === 0 ? (
+                  <>
+                    <span className="upload-icon"><Upload size={24} /></span>
+                    <p>{tool.accepts?.join(", ").toUpperCase() || formatHelp[tool.intake]}</p>
+                    <button
+                      type="button"
+                      className="button button-dark"
+                      disabled={!interactive || loadingSample || pickingFiles}
+                      onClick={() => openPicker()}
+                    >
+                      {pickingFiles ? "Opening files…" : "Choose " + (tool.single ? fileLabel : "files")} <Plus size={17} />
+                    </button>
+                    {!tool.accepts && (
+                      <button
+                        className="link-button sample-button"
+                        type="button"
+                        disabled={!interactive || loadingSample || pickingFiles}
+                        onClick={useSample}
+                      >
+                        {loadingSample ? <LoaderCircle size={14} className="spin" /> : <FileSearch size={14} />}{" "}
+                        {loadingSample ? "Loading sample…" : "Try a sample"}
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <div className="pm-collapsed-strip">
+                    <button type="button" className="link-button" disabled={busy || pickingFiles} onClick={() => openPicker()}>
+                      <Plus size={17} /> {tool.single ? "Choose a different " + fileLabel : "Add more files"}
+                    </button>
+                    <span className="pm-strip-summary">{entries.length} {entries.length === 1 ? "item" : "items"} ready</span>
+                  </div>
                 )}
-              </>
-            ) : (
-              <div className="pm-collapsed-strip">
-                <button type="button" className="link-button" disabled={busy || pickingFiles} onClick={() => openPicker()}>
-                  <Plus size={17} /> {tool.single ? "Choose a different " + fileLabel : "Add more files"}
-                </button>
-                <span className="pm-strip-summary">{entries.length} {entries.length === 1 ? "item" : "items"} ready</span>
               </div>
-            )}
-          </div>
 
-          {entries.length === 0 && (
-            <p className="workspace-limit">
-              {tool.single ? "One " + fileLabel + ", up to 80 MB" : "Up to 40 files · 80 MB per file · 160 MB total"}
-            </p>
+              {entries.length === 0 && (
+                <p className="workspace-limit">
+                  {tool.single ? "One " + fileLabel + ", up to 80 MB" : "Up to 40 files · 80 MB per file · 160 MB total"}
+                </p>
+              )}
+            </>
           )}
 
           {usesScannerStudio && (

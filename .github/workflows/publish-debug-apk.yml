@@ -1,0 +1,62 @@
+name: Publish Debug APK Release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "web/**"
+      - ".github/workflows/publish-debug-apk.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  publish-debug-apk:
+    if: github.repository == 'DeathOFive/PrepMallow'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+      - name: Install Android SDK 36 & Build Tools
+        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+      - name: Install web dependencies
+        working-directory: web
+        run: npm ci --no-audit --no-fund
+      - name: Build signed debug APK
+        run: ./gradlew --no-daemon assembleDebug
+      - name: Verify and stage APK
+        run: |
+          mkdir -p dist-apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist-apk/PrepMallow-3.1.4-preview-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify dist-apk/PrepMallow-3.1.4-preview-debug.apk
+          bash scripts/check-apk.sh dist-apk/PrepMallow-3.1.4-preview-debug.apk com.saaimsohail.prepmallow.mobile.piechat 3.1.4-preview
+          (cd dist-apk && sha256sum PrepMallow-3.1.4-preview-debug.apk > SHA256SUMS)
+      - name: Publish direct APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v3.1.4-debug-latest"
+          NOTES="Rolling debug-signed Android APK built from \`main\` (${GITHUB_SHA::7}). Tap \`PrepMallow-3.1.4-preview-debug.apk\` below to download and install directly on Android."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist-apk/PrepMallow-3.1.4-preview-debug.apk dist-apk/SHA256SUMS --clobber
+            gh release edit "$TAG" --target "$GITHUB_SHA" --notes "$NOTES"
+          else
+            gh release create "$TAG" dist-apk/PrepMallow-3.1.4-preview-debug.apk dist-apk/SHA256SUMS \
+              --target "$GITHUB_SHA" \
+              --title "PrepMallow Debug APK (Latest main)" \
+              --notes "$NOTES" \
+              --prerelease \
+              --latest=false
+          fi

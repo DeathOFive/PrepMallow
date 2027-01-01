@@ -62,7 +62,7 @@ export function LiquidGlassSearchBar({ inTool, onSelectTool, onOpenWorkflows }: 
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open]);
 
-  // Expose custom event hook so Android Back button collapses open search overlay first
+  // Expose custom event hooks for Android Back button and header PIE Engine pill
   useEffect(() => {
     const onDismissSearch = (e: Event) => {
       if (open) {
@@ -71,8 +71,16 @@ export function LiquidGlassSearchBar({ inTool, onSelectTool, onOpenWorkflows }: 
         inputRef.current?.blur();
       }
     };
+    const onOpenSearch = () => {
+      setOpen(true);
+      requestAnimationFrame(() => inputRef.current?.focus());
+    };
     window.addEventListener("pm-dismiss-floating-search", onDismissSearch);
-    return () => window.removeEventListener("pm-dismiss-floating-search", onDismissSearch);
+    window.addEventListener("pm-open-floating-search", onOpenSearch);
+    return () => {
+      window.removeEventListener("pm-dismiss-floating-search", onDismissSearch);
+      window.removeEventListener("pm-open-floating-search", onOpenSearch);
+    };
   }, [open]);
 
   useEffect(() => {

@@ -39,10 +39,8 @@ import {
   X,
 } from "lucide-react";
 import { LiquidGlassSearchBar } from "./components/liquid-search";
-import { PiePanel } from "./components/pie-panel";
 import { WorkflowHub } from "./components/workflow-hub";
 import type { Settings } from "./lib/settings";
-import "./app/pie.css";
 import { Workbench } from "./components/workbench";
 import { RoutingContext } from "./router";
 import { android, chooseFiles, triggerHaptic, watchSharedFiles, type Selection } from "./android-bridge";
@@ -124,19 +122,14 @@ function ToolRow({ tool, saved, onSelect }: { tool: Tool; saved: boolean; onSele
 function Home({
   favorites,
   importFiles,
-  onSelectPreset,
 }: {
   favorites: string[];
   importFiles: (selection: Selection) => void;
-  onSelectPreset: (slug: string, preset?: Partial<Settings>) => void;
 }) {
-  const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("All tools");
   const [picking, setPicking] = useState(false);
-  const search = query.trim();
 
-  const { intents, tools: searchedTools } = searchCatalogWithIntents(search, tools, searchKeywords);
-  const matches = searchedTools.filter(tool =>
+  const matches = tools.filter(tool =>
     filter === "All tools" ||
     filter === tool.group ||
     (filter === "Saved" && favorites.includes(tool.slug))
@@ -160,12 +153,6 @@ function Home({
     finally { setPicking(false); }
   }
 
-  function applyIntent(match: IntentMatch) {
-    triggerHaptic("tick");
-    if (match.slug === "__workflows__") navigate("/workflows");
-    else onSelectPreset(match.slug, match.settings);
-  }
-
   return (
     <div className="app-wrap app-home">
       <section className="app-intro" aria-label="Open files">
@@ -183,7 +170,7 @@ function Home({
           />
           <div className="pm-hero-buttons">
             <button className="app-open" type="button" disabled={picking} onClick={openFiles}>
-              <FolderOpen size={17} /> {picking ? "Opening files…" : "Choose files"}
+              <FolderOpen size={17} /> {picking ? "Opening…" : "Choose files"}
             </button>
             <button className="pm-scan-hero-btn" type="button" onClick={() => navigate("/tools/document-scanner")}>
               <Camera size={17} /> Scan doc
@@ -197,7 +184,7 @@ function Home({
         </div>
       </section>
 
-      {!search && filter === "All tools" && (
+      {filter === "All tools" && (
         <section className="app-quick" aria-labelledby="quick-title">
           <h2 id="quick-title">Quick tools</h2>
           <div className="app-quick-grid">
@@ -217,36 +204,8 @@ function Home({
         </section>
       )}
 
-      <div className="app-directory">
-        <div className="app-search">
-          <Search size={18} aria-hidden="true" />
-          <input
-            type="search"
-            value={query}
-            onChange={event => setQuery(event.target.value)}
-            placeholder="Search 65 tools or “scan cnic”…"
-            aria-label="Search tools"
-          />
-          {query && (
-            <button className="app-icon-button" type="button" onClick={() => setQuery("")} aria-label="Clear search">
-              <X size={18} />
-            </button>
-          )}
-        </div>
-        <button
-          type="button"
-          className="app-saved"
-          aria-label="Saved tools"
-          title="Saved tools"
-          aria-pressed={filter === "Saved"}
-          onClick={() => setFilter(filter === "Saved" ? "All tools" : "Saved")}
-        >
-          <Bookmark size={19} fill={filter === "Saved" ? "currentColor" : "none"} />
-        </button>
-      </div>
-
       <div className="app-filters" role="group" aria-label="Filter tools">
-        {filters.filter(item => item !== "Saved").map(item => (
+        {filters.map(item => (
           <button
             key={item}
             type="button"
@@ -259,22 +218,6 @@ function Home({
           </button>
         ))}
       </div>
-
-      {search && intents.length > 0 && (
-        <section className="pm-home-intents" aria-label="Smart intent presets">
-          {intents.map(match => (
-            <button key={match.id} type="button" className="pm-intent-card" onClick={() => applyIntent(match)}>
-              <span className="pm-intent-icon"><Sparkles size={18} /></span>
-              <span className="pm-intent-copy">
-                <strong>{match.title}</strong>
-                <small>{match.subtitle}</small>
-              </span>
-              <span className="pm-intent-badge">{match.badge}</span>
-              <ArrowUpRight size={17} />
-            </button>
-          ))}
-        </section>
-      )}
 
       <div className="app-directory-results" ref={results}>
         {filter === "Saved" && <div className="saved-title"><Bookmark size={15} /> Saved tools</div>}
@@ -289,11 +232,11 @@ function Home({
             </section>
           );
         })}
-        {matches.length === 0 && intents.length === 0 && (
+        {matches.length === 0 && (
           <p className="app-empty">
-            {!search && filter === "Saved"
+            {filter === "Saved"
               ? "Tap the bookmark in any tool to save it here."
-              : "No tools match your search."}
+              : "No tools in this category."}
           </p>
         )}
       </div>
@@ -318,18 +261,7 @@ function Privacy() {
 }
 
 function WorkspaceApp() {
-  const [expanded, setExpanded] = useState(false);
-  const [activity, setActivity] = useState("idle");
-  const [handoff, setHandoff] = useState(0);
-  const [intent, setIntent] = useState<{ slug: string; settings: Partial<Settings> }>();
-  const returnToPie = useRef<string | null>(null);
-  const goBack = useCallback(() => {
-    if (returnToPie.current === initialRoute()) {
-      returnToPie.current = null;
-      setExpanded(true);
-    }
-    navigate("/");
-  }, []);
+  const goBack = useCallback(() => navigate("/"), []);
 
   const [route, setRoute] = useState(initialRoute);
   const [favorites, setFavorites] = useState(storedFavorites);
@@ -338,14 +270,18 @@ function WorkspaceApp() {
   const privacy = route === "/privacy";
   const workflows = route === "/workflows";
 
-  const [incoming, setIncoming] = useState<File[] | null>(null);
-  const consumed = useCallback(() => setIncoming(null), []);
+  const [handoff, setHandoff] = useState(0);
+  const [intent, setIntent] = useState<{ slug: string; settings: Partial<Settings> }>();
+  const [sharedFiles, setSharedFiles] = useState<File[] | null>(null);
+
   const importFiles = useCallback((selection: Selection) => {
     setIntent(undefined);
     setWarnings(selection.warnings);
     if (!selection.files.length) return;
-    setIncoming(selection.files);
-    setExpanded(true);
+    setSharedFiles(selection.files);
+    const allPdf = selection.files.every(f => f.type === "application/pdf" || /\.pdf$/i.test(f.name));
+    const targetSlug = allPdf ? (selection.files.length > 1 ? "merge-pdf" : "compress-pdf") : "smart-prep";
+    navigate("/tools/" + targetSlug);
   }, []);
 
   const openWithPreset = useCallback((slug: string, settings: Partial<Settings> = {}) => {
@@ -357,6 +293,11 @@ function WorkspaceApp() {
     navigate("/tools/" + slug);
   }, [tool?.slug]);
 
+  function focusCommandBar() {
+    triggerHaptic("tick");
+    window.dispatchEvent(new CustomEvent("pm-open-floating-search"));
+  }
+
   useEffect(() => {
     let depth = history.state?.pmDepth ?? 0;
     history.replaceState({ ...history.state, pmDepth: depth }, "");
@@ -367,7 +308,6 @@ function WorkspaceApp() {
       depth = index;
       history.replaceState({ ...history.state, pmDepth: index }, "");
       changeRoute(back, () => flushSync(() => {
-        if (next !== returnToPie.current) returnToPie.current = null;
         setRoute(next);
         setIntent(current => (next === "/tools/" + current?.slug ? current : undefined));
       }));
@@ -383,7 +323,7 @@ function WorkspaceApp() {
     const unwatch = watchSharedFiles(importFiles);
 
     window.prepmallowHandleBack = () => {
-      const dialog = document.querySelector("#pie-drawer[open]") || document.querySelector("dialog[open]");
+      const dialog = document.querySelector("dialog[open]");
       if (dialog) {
         dialog.dispatchEvent(new Event("cancel", { bubbles: true, cancelable: true }));
         return true;
@@ -394,8 +334,7 @@ function WorkspaceApp() {
         return true;
       }
       if (initialRoute() === "/") return false;
-      if (returnToPie.current === initialRoute()) goBack();
-      else if (history.length > 1) history.back();
+      if (history.length > 1) history.back();
       else navigate("/");
       return true;
     };
@@ -433,7 +372,7 @@ function WorkspaceApp() {
                 <button
                   className="app-icon-button"
                   type="button"
-                  aria-label={returnToPie.current === route ? "Back to PIE" : "Back to tools"}
+                  aria-label="Back to tools"
                   onClick={goBack}
                 >
                   <ArrowLeft size={23} />
@@ -481,18 +420,14 @@ function WorkspaceApp() {
               )}
               <button
                 type="button"
-                id="pie-opener"
-                aria-label="Open PIE chat"
+                id="pie-engine-pill"
+                aria-label="PIE Local Processing Engine — Quick Command"
                 className="pie-opener"
-                aria-expanded={expanded}
-                aria-controls="pie-drawer"
-                aria-haspopup="dialog"
-                data-activity={activity}
-                onClick={() => setExpanded(true)}
+                onClick={focusCommandBar}
               >
-                <img src="pie.png" width="30" height="30" alt="" />
+                <img className="pm-mascot-anim" src="pie.png" width="28" height="28" alt="" />
                 <span>PIE</span>
-                {activity !== "idle" && <i aria-hidden="true" />}
+                <i aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -500,75 +435,58 @@ function WorkspaceApp() {
       </div>
 
       <main id="main">
-        {!!warnings.length && (
-          <div className="app-wrap app-import-warning notice notice-error" role="alert">
-            <ul>{warnings.map((message, index) => <li key={index}>{message}</li>)}</ul>
-            <button className="app-icon-button" type="button" aria-label="Dismiss file messages" onClick={() => setWarnings([])}>
-              <X size={17} />
-            </button>
-          </div>
-        )}
-
-        {tool ? (
-          <div className="app-wrap app-tool-screen" key={tool.slug}>
-            <div className="app-tool-intro pm-focused-header">
-              <div className="pm-focused-copy">
-                <h1>{tool.title}</h1>
-                <p>{tool.short}</p>
-              </div>
-              <button
-                type="button"
-                className="pm-mascot-micro"
-                aria-label="Ask PIE for advice on this tool"
-                title="Ask PIE"
-                onClick={() => setExpanded(true)}
-              >
-                <img src="pie.png" width="28" height="28" alt="" />
-                <span>On-device</span>
+        <div className="pm-route-stage" key={route}>
+          {!!warnings.length && (
+            <div className="app-wrap app-import-warning notice notice-error" role="alert">
+              <ul>{warnings.map((message, index) => <li key={index}>{message}</li>)}</ul>
+              <button className="app-icon-button" type="button" aria-label="Dismiss file messages" onClick={() => setWarnings([])}>
+                <X size={17} />
               </button>
             </div>
-            <Workbench
-              key={tool.slug + handoff}
-              tool={tool}
-              intent={intent?.slug === tool.slug ? intent.settings : undefined}
-            />
-            <section className="app-tool-group app-related" aria-label="Related tools">
-              <h2>Related tools</h2>
-              <div className="app-tool-list">
-                {relatedTools(tool, tools).map(item => (
-                  <ToolRow key={item.slug} tool={item} saved={favorites.includes(item.slug)} />
-                ))}
+          )}
+
+          {tool ? (
+            <div className="app-wrap app-tool-screen">
+              <div className="app-tool-intro pm-focused-header">
+                <div className="pm-focused-copy">
+                  <h1>{tool.title}</h1>
+                  <p>{tool.short}</p>
+                </div>
+                <div className="pm-mascot-micro" aria-label="PIE on-device engine">
+                  <img className="pm-mascot-anim" src="pie.png" width="26" height="26" alt="" />
+                  <span>On-device</span>
+                </div>
               </div>
-            </section>
-          </div>
-        ) : workflows ? (
-          <WorkflowHub onOpenTool={slug => navigate("/tools/" + slug)} />
-        ) : privacy ? (
-          <Privacy />
-        ) : (
-          <Home favorites={favorites} importFiles={importFiles} onSelectPreset={openWithPreset} />
-        )}
+              <Workbench
+                key={tool.slug + handoff}
+                tool={tool}
+                intent={intent?.slug === tool.slug ? intent.settings : undefined}
+                initialFiles={sharedFiles || undefined}
+                onConsumedInitial={() => setSharedFiles(null)}
+              />
+              <section className="app-tool-group app-related" aria-label="Related tools">
+                <h2>Related tools</h2>
+                <div className="app-tool-list">
+                  {relatedTools(tool, tools).map(item => (
+                    <ToolRow key={item.slug} tool={item} saved={favorites.includes(item.slug)} />
+                  ))}
+                </div>
+              </section>
+            </div>
+          ) : workflows ? (
+            <WorkflowHub onOpenTool={slug => navigate("/tools/" + slug)} />
+          ) : privacy ? (
+            <Privacy />
+          ) : (
+            <Home favorites={favorites} importFiles={importFiles} />
+          )}
+        </div>
       </main>
 
       <LiquidGlassSearchBar
         inTool={Boolean(tool || workflows || privacy)}
         onSelectTool={openWithPreset}
         onOpenWorkflows={() => navigate("/workflows")}
-      />
-
-      <PiePanel
-        expanded={expanded}
-        minimize={() => setExpanded(false)}
-        onActivity={setActivity}
-        incoming={incoming}
-        consumed={consumed}
-        open={plan => {
-          setExpanded(false);
-          returnToPie.current = "/tools/" + plan.slug;
-          setIntent(plan);
-          if (plan.slug === tool?.slug) { setHandoff(n => n + 1); window.scrollTo(0, 0); }
-          navigate("/tools/" + plan.slug);
-        }}
       />
     </RoutingContext.Provider>
   );

@@ -10,12 +10,16 @@
   --pm-safe-left: max(env(safe-area-inset-left, 0px), var(--pm-inset-left, 0px));
   --pm-keyboard-offset: max(var(--pm-keyboard-lift, 0px), var(--pm-vv-lift, 0px));
   --pm-aubergine-deep: #0d0d16;
-  --pm-aubergine-glass: rgba(25, 22, 39, 0.84);
-  --pm-aubergine-card: #1d1a2c;
+  --pm-aubergine-glass: rgba(26, 22, 42, 0.48);
+  --pm-aubergine-card: #191726;
   --pm-lavender: #cbb1fb;
   --pm-lavender-soft: #e2d1ff;
   --pm-lime: #d5f79b;
   --pm-on-lime: #211632;
+  --pm-glass-sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 52%, rgba(203, 177, 251, 0.09) 100%);
+  --pm-glass-border: 1px solid rgba(235, 222, 255, 0.26);
+  --pm-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -1px 0 rgba(187, 161, 255, 0.08), 0 14px 36px rgba(4, 2, 12, 0.5);
+  --pm-hairline: 1px solid rgba(220, 206, 255, 0.12);
 }
 
 /* Tactile WebView feel: eliminate accidental text selection on UI chrome while preserving readable/editable fields */
@@ -24,7 +28,7 @@
   user-select: none;
   -webkit-touch-callout: none;
 }
-#prepmallow-app :where(input, textarea, .text-preview, .result-facts, .result-info, .pie-turn p, .pie-source p) {
+#prepmallow-app :where(input, textarea, .text-preview, .result-facts, .result-info) {
   -webkit-user-select: text;
   user-select: text;
 }
@@ -32,21 +36,35 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Edge-to-edge WindowInsetsCompat safe areas */
+/* Edge-to-edge WindowInsetsCompat safe areas + Liquid-Glass Header */
 .app-header-shelf {
   padding-top: calc(var(--s1) + var(--pm-safe-top));
   padding-left: var(--pm-safe-left);
   padding-right: var(--pm-safe-right);
-  border-bottom: 1px solid rgba(219, 210, 255, 0.1);
+  background: rgba(16, 14, 26, 0.58) !important;
+  backdrop-filter: blur(26px) saturate(1.75) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(1.75) !important;
+  border-bottom: 1px solid rgba(235, 222, 255, 0.14);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+}
+.app-header-leading > .app-icon-button:first-child {
+  margin-inline-start: 0;
 }
 #main {
   padding-left: var(--pm-safe-left);
   padding-right: var(--pm-safe-right);
   padding-bottom: calc(104px + var(--pm-safe-bottom));
 }
-dialog.pie-panel {
-  padding-top: var(--pm-safe-top);
-  padding-bottom: calc(var(--pm-safe-bottom) + var(--pm-keyboard-offset));
+
+/* Unified crisp borders & spacing across Home and Tool cards */
+.app-intro,
+.app-quick-grid .app-quick-card:nth-child(n),
+.app-tool-list,
+.workspace {
+  border: var(--pm-hairline) !important;
+}
+.app-filters {
+  margin-top: 14px;
 }
 
 /* 48x48dp Accessibility Touch Target Upgrade */
@@ -88,17 +106,48 @@ dialog.pie-panel {
   width: 24px;
   height: 24px;
 }
-#prepmallow-app .advanced-options summary,
-#prepmallow-app .pie-recipes summary {
+#prepmallow-app .advanced-options summary {
   min-height: 48px;
   display: flex;
   align-items: center;
   padding: 10px 14px;
 }
 
-/* Tactile press feedback */
-#prepmallow-app button:active:not(:disabled) {
-  transform: scale(0.975);
+/* Tactile spring press & fluid route/card/mascot animations */
+#prepmallow-app :where(button, .app-quick-card, .app-tool-row, .pm-wf-card) {
+  transition: transform 150ms cubic-bezier(0.2, 0.9, 0.3, 1.2), background-color 180ms ease, border-color 180ms ease, opacity 180ms ease;
+}
+#prepmallow-app button:active:not(:disabled),
+#prepmallow-app .app-tool-row:active {
+  transform: scale(0.968);
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes pm-stage-in {
+    from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.99); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes pm-glass-pop {
+    from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.96); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes pm-bar-rise {
+    from { opacity: 0; transform: translate3d(0, 18px, 0); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes pm-mascot-float {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    50% { transform: translateY(-2.5px) rotate(-3deg); }
+  }
+  .pm-route-stage {
+    animation: pm-stage-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .pm-mascot-anim {
+    animation: pm-mascot-float 3.2s ease-in-out infinite;
+  }
+  .pie-opener:active .pm-mascot-anim,
+  .pm-mascot-micro:active .pm-mascot-anim {
+    transform: scale(1.14) translateY(-2px);
+  }
 }
 
 /* Hero dual CTA */
@@ -216,7 +265,7 @@ dialog.pie-panel {
   text-align: center;
 }
 
-/* Sticky Thumb-Zone Bottom Action Bar */
+/* Sticky Thumb-Zone Bottom Action Bar (Liquid Glass) */
 .pm-sticky-action-bar,
 .pm-sticky-bar {
   position: sticky;
@@ -224,11 +273,13 @@ dialog.pie-panel {
   z-index: 9;
   margin-top: 20px;
   padding: 12px;
-  border-radius: 18px;
-  background: rgba(24, 21, 38, 0.92);
-  backdrop-filter: blur(18px) saturate(1.25);
-  -webkit-backdrop-filter: blur(18px) saturate(1.25);
-  border: 1px solid rgba(216, 198, 255, 0.16);
+  border-radius: 20px;
+  background: var(--pm-glass-sheen), rgba(24, 21, 38, 0.56);
+  backdrop-filter: blur(26px) saturate(1.75) brightness(1.06);
+  -webkit-backdrop-filter: blur(26px) saturate(1.75) brightness(1.06);
+  border: var(--pm-glass-border);
+  box-shadow: var(--pm-glass-shadow);
+  animation: pm-bar-rise 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .pm-sticky-buttons,
 .pm-sticky-inner {
@@ -264,16 +315,16 @@ dialog.pie-panel {
   left: 50%;
   transform: translateX(-50%);
   bottom: calc(14px + var(--pm-safe-bottom) + var(--pm-keyboard-offset));
-  width: min(560px, calc(100vw - 24px - var(--pm-safe-left) - var(--pm-safe-right)));
+  width: min(560px, calc(100vw - 32px - var(--pm-safe-left) - var(--pm-safe-right)));
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   pointer-events: none;
-  transition: bottom 180ms ease-out, width 220ms ease-out;
+  transition: bottom 220ms cubic-bezier(0.22, 1, 0.36, 1), width 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .pm-liquid-dock.is-minimized {
   left: auto;
-  right: calc(14px + var(--pm-safe-right));
+  right: calc(16px + var(--pm-safe-right));
   bottom: calc(14px + var(--pm-safe-bottom) + var(--pm-keyboard-offset));
   transform: none;
   width: auto;
@@ -293,12 +344,13 @@ html:has(dialog[open]) .pm-liquid-dock {
   min-height: 52px;
   padding: 4px 16px;
   border-radius: 999px;
-  background: var(--pm-aubergine-glass);
-  backdrop-filter: blur(22px) saturate(1.35);
-  -webkit-backdrop-filter: blur(22px) saturate(1.35);
-  border: 1px solid rgba(219, 206, 255, 0.24);
+  background: var(--pm-glass-sheen), var(--pm-aubergine-glass);
+  backdrop-filter: blur(28px) saturate(1.85) brightness(1.1);
+  -webkit-backdrop-filter: blur(28px) saturate(1.85) brightness(1.1);
+  border: var(--pm-glass-border);
   color: var(--ink);
-  box-shadow: 0 10px 28px rgba(4, 3, 10, 0.48);
+  box-shadow: var(--pm-glass-shadow);
+  transition: border-color 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .pm-liquid-pill:focus-within {
   border-color: var(--pm-lime);
@@ -354,11 +406,12 @@ html:has(dialog[open]) .pm-liquid-dock {
   overflow-y: auto;
   padding: 12px;
   border-radius: 22px;
-  background: rgba(22, 19, 35, 0.95);
-  backdrop-filter: blur(24px) saturate(1.3);
-  -webkit-backdrop-filter: blur(24px) saturate(1.3);
-  border: 1px solid rgba(216, 198, 255, 0.22);
-  box-shadow: 0 14px 36px rgba(4, 3, 12, 0.55);
+  background: var(--pm-glass-sheen), rgba(22, 19, 36, 0.64);
+  backdrop-filter: blur(30px) saturate(1.85) brightness(1.08);
+  -webkit-backdrop-filter: blur(30px) saturate(1.85) brightness(1.08);
+  border: var(--pm-glass-border);
+  box-shadow: var(--pm-glass-shadow);
+  animation: pm-glass-pop 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .pm-liquid-section-label {
   display: block;

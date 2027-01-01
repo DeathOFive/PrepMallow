@@ -18,7 +18,7 @@ import {
   solveHomography,
   warpPerspectiveData,
 } from "../src/lib/scanner-engine.ts";
-import { lockPdfWithPassword, md5, rc4 } from "../src/lib/pdf-security.ts";
+import { hardenedHash, lockPdfWithPassword, passwordBytes } from "../src/lib/pdf-security.ts";
 import { defaultSettings } from "../src/lib/settings.ts";
 
 test("Intent alias dictionary maps natural user phrasing to tools and extracted presets", () => {
@@ -164,24 +164,22 @@ test("4-point projective homography warp and scan enhancement filters preserve g
   assert.equal(warped.data[1], warped.data[2]);
 });
 
-test("128-bit PDF encryption conforms to RFC 1321 / ISO 32000-1 and decrypts cleanly in PDF.js", async () => {
-  // RFC 1321 MD5 test vector: md5("abc") = 900150983cd24fb0d6963f7d28e17f72
-  const digestHex = Array.from(md5(new TextEncoder().encode("abc")))
-    .map(b => b.toString(16).padStart(2, "0"))
-    .join("");
-  assert.equal(digestHex, "900150983cd24fb0d6963f7d28e17f72");
-
-  // RC4 stream symmetry
-  const key = new TextEncoder().encode("PrepMallowKey");
-  const msg = new TextEncoder().encode("Local privacy first");
-  assert.deepEqual(rc4(key, rc4(key, msg)), msg);
+test("AES-256 (V5/R6, AESV3) PDF encryption decrypts cleanly in PDF.js and rejects wrong passwords", async () => {
+  // Algorithm 2.B is deterministic for a fixed password + salt and always yields 32 bytes.
+  const salt = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+  const h1 = await hardenedHash(passwordBytes("mallow"), salt);
+  const h2 = await hardenedHash(passwordBytes("mallow"), salt);
+  assert.equal(h1.length, 32);
+  assert.deepEqual(h1, h2);
+  assert.notDeepEqual(h1, await hardenedHash(passwordBytes("mallow!"), salt));
 
   // Create a real PDF with selectable text, encrypt it with lockPdfWithPassword, and verify with pdfjs-dist!
   const { PDFDocument, StandardFonts } = await import("pdf-lib");
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
+  doc.setTitle("Secret title");
   doc.addPage([300, 200]).drawText("Secret CNIC scan 2026", { x: 24, y: 120, size: 16, font });
-  const plainFile = new File([await doc.save()], "plain.pdf", { type: "application/pdf" });
+  const plainFile = new File([await doc.save({ useObjectStreams: false })], "plain.pdf", { type: "application/pdf" });
 
   const locked = await lockPdfWithPassword(
     plainFile,
@@ -190,10 +188,20 @@ test("128-bit PDF encryption conforms to RFC 1321 / ISO 32000-1 and decrypts cle
     new AbortController().signal
   );
   assert.equal(locked.name, "vault.pdf");
-  assert.ok(locked.blob);
+  assert.match(locked.detail, /AES-256/);
 
   const encryptedBytes = new Uint8Array(await locked.blob.arrayBuffer());
+  const raw = new TextDecoder("latin1").decode(encryptedBytes);
+  assert.match(raw, /\/V 5/);
+  assert.match(raw, /\/R 6/);
+  assert.match(raw, /\/CFM \/AESV3/);
+  assert.doesNotMatch(raw, /Secret title/);
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+
+  // 0. Wrong password must be rejected
+  await assert.rejects(
+    pdfjs.getDocument({ data: encryptedBytes.slice(), password: "wrong-pass", isEvalSupported: false }).promise
+  );
 
   // 1. Opening without password must fail with PasswordException
   await assert.rejects(

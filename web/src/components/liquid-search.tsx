@@ -210,7 +210,7 @@ export function LiquidGlassSearchBar({ inTool, onSelectTool, onOpenWorkflows }: 
             type="search"
             value={query}
             autoComplete="off"
-            placeholder="Try “scan cnic”, “shrink pdf 500kb”, “combine photos”…"
+            placeholder="Search or try “scan cnic”, “shrink pdf”…"
             aria-label="Quick search tools and intents"
             onFocus={() => setOpen(true)}
             onChange={(e) => {

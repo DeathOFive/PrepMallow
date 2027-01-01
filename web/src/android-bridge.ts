@@ -455,35 +455,11 @@ export function chunkToBase64(bytes: Uint8Array) {
 }
 
 export function canShareFiles(): boolean {
-  if (android) return true;
-  return typeof navigator !== "undefined" && typeof navigator.share === "function";
+  return Boolean(android);
 }
 
 export async function exportBlob(blob: Blob, name: string, action: ExportAction) {
-  if (!android) {
-    if (action === "share" && typeof navigator !== "undefined" && typeof navigator.share === "function") {
-      const file = new File([blob], name, { type: blob.type || "application/octet-stream" });
-      if (!navigator.canShare || navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({ files: [file], title: name });
-          triggerHaptic("confirm");
-          return;
-        } catch (err) {
-          if (err instanceof DOMException && err.name === "AbortError") return;
-        }
-      }
-    }
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = name;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    triggerHaptic("confirm");
-    setTimeout(() => URL.revokeObjectURL(url), 30_000);
-    return;
-  }
+  if (!android) throw new Error("Open PrepMallow on your Android phone to save or share files.");
   const id = await android.beginExport(action, name, blob.type || "application/octet-stream", blob.size);
   if (!id) throw new Error("Could not start the export. Check available storage or try a smaller file.");
   try {

@@ -69,7 +69,7 @@ const newTools: Tool[] = [
         slug: "pdf-lock", group: "PDF", title: "Lock PDF with password",
         short: "Encrypt a PDF locally before sharing it.",
         seoTitle: "Password Protect and Encrypt PDF Offline",
-        description: "Protect a PDF with 128-bit standard password encryption directly on your device so recipients must enter your password to open it.",
+        description: "Protect a PDF with AES-256 password encryption directly on your device so recipients must enter your password to open it.",
         intake: "pdf", single: true, action: "Encrypt PDF",
         steps: ["Choose an unencrypted PDF.", "Enter and confirm a strong password.", "Save the encrypted PDF copy and store your password safely."],
         faq: ["Can PrepMallow recover a forgotten PDF password?", "No. Encryption happens locally on your device with no account or cloud recovery, so keep a note of your password."],

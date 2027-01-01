@@ -100,7 +100,7 @@ export const INTENT_ALIAS_DICTIONARY: AliasRule[] = [
     id: "lock-pdf",
     slug: "pdf-lock",
     title: "Lock PDF with Password",
-    subtitle: "Encrypt a PDF locally with 128-bit password protection",
+    subtitle: "Encrypt a PDF locally with AES-256 password protection",
     badge: "128-Bit Lock",
     phrases: ["lock pdf", "password protect pdf", "add password to pdf", "encrypt pdf", "secure pdf", "protect pdf"],
     patterns: [/\b(lock|encrypt|protect|add\s+password|set\s+password)\b.*\bpdf\b|\bpdf\b.*\b(password|lock|encrypt)\b/i],

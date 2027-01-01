@@ -210,7 +210,7 @@ export function SignatureStudio({
             }}
           />
           <button type="button" className="button button-outline button-small" disabled={busy} onClick={() => importRef.current?.click()}>
-            <Upload size={15} /> Import transparent PNG
+            <Upload size={15} /> Import PNG
           </button>
           <button type="button" className="button button-outline button-small" disabled={busy} onClick={clearPad}>
             <Eraser size={15} /> Clear pad

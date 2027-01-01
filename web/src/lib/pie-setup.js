@@ -2,14 +2,6 @@
 import { waitCaption } from "./pie-wait.js";
 
 export function startWithPie(root, bridge, openWorkspace) {
-  // Interactive Web Preview parity: when running outside the native Android wrapper,
-  // open the local workspace immediately with client-side tools and grounded PIE rules.
-  if (!bridge) {
-    root.replaceChildren();
-    openWorkspace();
-    return;
-  }
-
   const page = document.createElement("main");
   page.className = "pie-setup";
   page.innerHTML = `<section aria-labelledby="setup-title"><img src="pie.png" alt="" width="106" height="106">

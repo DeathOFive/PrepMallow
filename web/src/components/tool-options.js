@@ -237,7 +237,7 @@ export function ToolOptions({ slug, settings, update }) {
             })),
             check("lockAllowPrint", "Allow printing after password unlock"),
             outputName("protected-document"),
-            note("Encrypted locally with 128-bit standard PDF security. Forgotten passwords cannot be recovered."),
+            note("Encrypted locally with AES-256 (PDF 2.0 standard security). Forgotten passwords cannot be recovered."),
         );
     case "images-to-pdf":
         return group(

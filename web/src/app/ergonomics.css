@@ -42,7 +42,7 @@
 #main {
   padding-left: var(--pm-safe-left);
   padding-right: var(--pm-safe-right);
-  padding-bottom: calc(88px + var(--pm-safe-bottom));
+  padding-bottom: calc(104px + var(--pm-safe-bottom));
 }
 dialog.pie-panel {
   padding-top: var(--pm-safe-top);
@@ -103,10 +103,17 @@ dialog.pie-panel {
 
 /* Hero dual CTA */
 .pm-hero-buttons {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 164px;
   gap: 10px;
   margin-top: 16px;
+}
+.pm-hero-buttons .app-open,
+.pm-hero-buttons .pm-scan-hero-btn {
+  width: 100%;
+  justify-content: center;
+  white-space: nowrap;
 }
 .app-intro .app-open {
   margin-top: 0;
@@ -117,7 +124,7 @@ dialog.pie-panel {
   justify-content: center;
   gap: 8px;
   min-height: 48px;
-  padding: 0 16px;
+  padding: 0 14px;
   border-radius: 16px;
   border: 1px solid rgba(219, 210, 255, 0.25);
   background: rgba(255, 255, 255, 0.08);
@@ -145,6 +152,7 @@ dialog.pie-panel {
   align-items: center;
   gap: 8px;
   min-height: 48px;
+  margin-top: 2px;
   padding: 6px 12px;
   border-radius: 999px;
   border: 1px solid rgba(214, 189, 255, 0.2);
@@ -263,15 +271,15 @@ dialog.pie-panel {
   pointer-events: none;
   transition: bottom 180ms ease-out, width 220ms ease-out;
 }
-/* Hide floating trigger on active tool workspaces when minimized to avoid overlapping sticky action bar; keep top-right / pill accessible */
 .pm-liquid-dock.is-minimized {
   left: auto;
   right: calc(14px + var(--pm-safe-right));
+  bottom: calc(14px + var(--pm-safe-bottom) + var(--pm-keyboard-offset));
   transform: none;
   width: auto;
 }
-.pm-liquid-dock.in-tool.is-minimized {
-  bottom: calc(88px + var(--pm-safe-bottom) + var(--pm-keyboard-offset));
+body:has(.pm-sticky-action-bar, .pm-sticky-bar) .pm-liquid-dock.in-tool.is-minimized {
+  bottom: calc(84px + var(--pm-safe-bottom) + var(--pm-keyboard-offset));
 }
 html:has(dialog[open]) .pm-liquid-dock {
   display: none;
@@ -301,6 +309,16 @@ html:has(dialog[open]) .pm-liquid-dock {
   font-weight: 700;
   color: var(--pm-lavender-soft);
   padding: 0 16px;
+}
+.pm-liquid-dock.in-tool .pm-liquid-compact {
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+  justify-content: center;
+}
+.pm-liquid-dock.in-tool .pm-liquid-compact span {
+  display: none;
 }
 .pm-liquid-pill input {
   flex: 1;
@@ -582,24 +600,31 @@ html:has(dialog[open]) .pm-liquid-dock {
   gap: 12px;
 }
 .pm-mode-tabs {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
   gap: 8px;
 }
+.pm-mode-tabs-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pm-mode-tabs-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .pm-mode-tabs button {
-  flex: 1 1 110px;
+  min-width: 0;
   min-height: 48px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 8px 12px;
+  padding: 8px 8px;
   border-radius: 14px;
   border: 1px solid rgba(216, 198, 255, 0.16);
   background: #221e33;
   color: var(--muted);
   font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
 }
 .pm-mode-tabs button[aria-pressed="true"] {
   background: #48346a;
@@ -607,12 +632,13 @@ html:has(dialog[open]) .pm-liquid-dock {
   color: #f7f3ff;
 }
 .pm-scan-capture-row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
   gap: 8px;
 }
 .pm-scan-capture-row .button {
-  flex: 1 1 150px;
+  width: 100%;
+  justify-content: center;
 }
 
 .pm-page-grid {
@@ -811,7 +837,6 @@ html:has(dialog[open]) .pm-liquid-dock {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
   gap: 8px;
 }
 .pm-sign-pad-header strong {
@@ -819,14 +844,17 @@ html:has(dialog[open]) .pm-liquid-dock {
   align-items: center;
   gap: 6px;
   font-size: 13.5px;
+  min-width: 0;
 }
 .pm-ink-pills {
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 4px;
+  flex: none;
 }
 .pm-ink-dot {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   border: 2px solid transparent;
   background: transparent;
@@ -835,8 +863,8 @@ html:has(dialog[open]) .pm-liquid-dock {
 }
 .pm-ink-dot::before {
   content: "";
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   background: var(--ink-hex, #1a1528);
   border: 2px solid rgba(255, 255, 255, 0.6);
@@ -854,9 +882,14 @@ html:has(dialog[open]) .pm-liquid-dock {
   cursor: crosshair;
 }
 .pm-sign-pad-actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
   gap: 8px;
+}
+.pm-sign-pad-actions .button {
+  width: 100%;
+  justify-content: center;
 }
 .pm-sign-page-stage {
   position: relative;
@@ -898,6 +931,12 @@ html:has(dialog[open]) .pm-liquid-dock {
   display: flex;
   align-items: center;
   gap: 14px;
+}
+.pm-wf-header .app-tool-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
 }
 .pm-wf-header h1 {
   font-size: 24px;
@@ -1051,10 +1090,12 @@ html:has(dialog[open]) .pm-liquid-dock {
   width: 100%;
 }
 
-@media (max-width: 420px) {
+@media (max-width: 320px) {
   .pm-focused-header {
     flex-wrap: wrap;
   }
+}
+@media (max-width: 420px) {
   .pm-liquid-pill {
     padding-inline: 12px;
   }

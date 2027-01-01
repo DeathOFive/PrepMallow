@@ -18,7 +18,7 @@ import {
   Trash2,
   Wand2,
 } from "lucide-react";
-import { android, startNativeDocumentScan, triggerHaptic } from "../android-bridge";
+import { chooseFiles, startNativeDocumentScan, triggerHaptic } from "../android-bridge";
 import { moveItem, type Entry } from "../lib/file-utils";
 import { decodeImage, makeCanvas } from "../lib/images";
 import { estimateDocumentQuad, FULL_QUAD } from "../lib/scanner-engine";
@@ -258,33 +258,44 @@ export function ScannerStudio({
   onUpdateSettings: (patch: Partial<Settings>) => void;
   onOpenGallery: () => void;
 }) {
-  const cameraInputRef = useRef<HTMLInputElement>(null);
-  const sideInputRef = useRef<HTMLInputElement>(null);
-  const [targetSide, setTargetSide] = useState<0 | 1>(0);
   const [scanningNative, setScanningNative] = useState(false);
   const [cropEntryId, setCropEntryId] = useState<string | null>(null);
   const [scanNotice, setScanNotice] = useState("");
 
   const cropEntry = entries.find(e => e.id === cropEntryId) || null;
 
-  async function triggerCameraScan(maxPages = 20) {
+  /** Opens the on-device ML Kit scanner. Resolves with pages, [] when cancelled, or null when the scanner is unavailable. */
+  async function scanPages(maxPages: number): Promise<File[] | null> {
     setScanNotice("");
-    if (android) {
-      setScanningNative(true);
-      try {
-        const res = await startNativeDocumentScan(maxPages, true);
-        if (res.cancelled) return;
-        if (res.files.length > 0) {
-          onAddFiles(res.files);
-          if (res.warnings.length) setScanNotice(res.warnings.join(" "));
-          return;
-        }
-        // Play Services scanner unavailable on AOSP device -> fall through to local camera capture!
-      } finally {
-        setScanningNative(false);
-      }
+    setScanningNative(true);
+    try {
+      const res = await startNativeDocumentScan(maxPages, true);
+      if (res.cancelled) return [];
+      if (res.warnings.length) setScanNotice(res.warnings.join(" "));
+      if (res.files.length > 0) return res.files;
+      return res.fallback ? null : [];
+    } finally {
+      setScanningNative(false);
     }
-    cameraInputRef.current?.click();
+  }
+
+  async function triggerCameraScan(maxPages = 20) {
+    const pages = await scanPages(maxPages);
+    if (pages === null) {
+      setScanNotice("The Google document scanner isn't available on this phone. Pick photos instead, then use Crop to straighten each page.");
+      onOpenGallery();
+      return;
+    }
+    if (pages.length) onAddFiles(pages);
+  }
+
+  async function captureSide(sideIndex: 0 | 1) {
+    let pages = await scanPages(1);
+    if (pages === null) {
+      setScanNotice("The Google document scanner isn't available on this phone. Pick a photo of this side instead.");
+      pages = (await chooseFiles("image", false)).files;
+    }
+    if (pages[0]) replaceSideFile(sideIndex, pages[0]);
   }
 
   function rotateEntry(id: string) {
@@ -333,48 +344,20 @@ export function ScannerStudio({
 
     return (
       <div className="pm-scanner-studio">
-        <input
-          ref={cameraInputRef}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          multiple
-          hidden
-          disabled={busy}
-          onChange={(e) => {
-            const files = Array.from(e.currentTarget.files || []).slice(0, 2);
-            if (files.length) onAddFiles(files);
-            e.currentTarget.value = "";
-          }}
-        />
-        <input
-          ref={sideInputRef}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          hidden
-          disabled={busy}
-          onChange={(e) => {
-            const file = e.currentTarget.files?.[0];
-            if (file) replaceSideFile(targetSide, file);
-            e.currentTarget.value = "";
-          }}
-        />
-
-        <div className="pm-mode-tabs" role="group" aria-label="Identity document format">
+        <div className="pm-mode-tabs pm-mode-tabs-2" role="group" aria-label="Identity document format">
           <button
             type="button"
             aria-pressed={settings.idCardType === "id1"}
             onClick={() => onUpdateSettings({ idCardType: "id1" })}
           >
-            <CreditCard size={16} /> ID Card / CNIC (Dual-Side)
+            <CreditCard size={16} /> ID / CNIC
           </button>
           <button
             type="button"
             aria-pressed={settings.idCardType === "passport"}
             onClick={() => onUpdateSettings({ idCardType: "passport" })}
           >
-            <BookOpen size={16} /> Passport (TD3)
+            <BookOpen size={16} /> Passport
           </button>
         </div>
 
@@ -403,6 +386,8 @@ export function ScannerStudio({
           )}
         </div>
 
+        {scanNotice && <p className="field-note">{scanNotice}</p>}
+
         <div className="pm-id-dual-grid">
           {([0, 1] as const).map((sideIdx) => {
             if (isPassport && sideIdx === 1 && !back) return null;
@@ -430,10 +415,8 @@ export function ScannerStudio({
                       <button
                         type="button"
                         className="button button-outline button-small"
-                        onClick={() => {
-                          setTargetSide(sideIdx);
-                          sideInputRef.current?.click();
-                        }}
+                        disabled={busy || scanningNative}
+                        onClick={() => void captureSide(sideIdx)}
                       >
                         Retake
                       </button>
@@ -451,11 +434,8 @@ export function ScannerStudio({
                   <button
                     type="button"
                     className="pm-id-frame-trigger"
-                    disabled={busy}
-                    onClick={() => {
-                      setTargetSide(sideIdx);
-                      sideInputRef.current?.click();
-                    }}
+                    disabled={busy || scanningNative}
+                    onClick={() => void captureSide(sideIdx)}
                   >
                     <span className="pm-id-alignment-box" aria-hidden="true" />
                     <Camera size={22} />
@@ -485,23 +465,9 @@ export function ScannerStudio({
 
   return (
     <div className="pm-scanner-studio">
-      <input
-        ref={cameraInputRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        multiple
-        hidden
-        disabled={busy}
-        onChange={(e) => {
-          const files = Array.from(e.currentTarget.files || []);
-          if (files.length) onAddFiles(files);
-          e.currentTarget.value = "";
-        }}
-      />
 
       {slug === "document-scanner" && (
-        <div className="pm-mode-tabs" role="group" aria-label="Scanner capture mode">
+        <div className="pm-mode-tabs pm-mode-tabs-3" role="group" aria-label="Scanner capture mode">
           <button
             type="button"
             aria-pressed={settings.scanMode === "document"}
@@ -514,14 +480,14 @@ export function ScannerStudio({
             aria-pressed={settings.scanMode === "book"}
             onClick={() => onUpdateSettings({ scanMode: "book", scanFilter: "auto" })}
           >
-            <BookOpen size={16} /> Book Spread
+            <BookOpen size={16} /> Book
           </button>
           <button
             type="button"
             aria-pressed={settings.scanMode === "receipt"}
             onClick={() => onUpdateSettings({ scanMode: "receipt", scanFilter: "bw" })}
           >
-            <Receipt size={16} /> Receipt B&W
+            <Receipt size={16} /> Receipt
           </button>
         </div>
       )}

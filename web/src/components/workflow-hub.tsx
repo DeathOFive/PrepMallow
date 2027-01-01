@@ -17,7 +17,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { android, chooseFiles, copyToClipboard, triggerHaptic } from "../android-bridge";
+import { chooseFiles, copyToClipboard, triggerHaptic } from "../android-bridge";
 import { toolBySlug } from "../lib/catalog";
 import { fileSize, handoffFiles, moveItem, type Output } from "../lib/file-utils";
 import type { Settings } from "../lib/settings";
@@ -54,7 +54,6 @@ export function WorkflowHub({ onOpenTool }: { onOpenTool: (slug: string) => void
   const [jsonDrawer, setJsonDrawer] = useState(false);
   const [jsonDraft, setJsonDraft] = useState("");
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const available = chainableTools();
 
@@ -72,10 +71,6 @@ export function WorkflowHub({ onOpenTool }: { onOpenTool: (slug: string) => void
 
   async function pickInputFiles() {
     if (busy) return;
-    if (!android) {
-      fileInputRef.current?.click();
-      return;
-    }
     const chosen = await chooseFiles("any", true);
     if (chosen.files.length) {
       setFiles(prev => [...prev, ...chosen.files].slice(0, 40));
@@ -233,22 +228,6 @@ export function WorkflowHub({ onOpenTool }: { onOpenTool: (slug: string) => void
               </button>
             )}
           </div>
-
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            hidden
-            disabled={busy}
-            onChange={(e) => {
-              const incoming = Array.from(e.currentTarget.files || []);
-              if (incoming.length) {
-                setFiles(prev => [...prev, ...incoming].slice(0, 40));
-                setResult(null);
-              }
-              e.currentTarget.value = "";
-            }}
-          />
 
           <div className={`file-drop ${files.length ? "file-drop-small" : ""}`}>
             {files.length === 0 ? (

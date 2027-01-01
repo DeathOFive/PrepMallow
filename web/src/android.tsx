@@ -224,7 +224,7 @@ function Home({
             type="search"
             value={query}
             onChange={event => setQuery(event.target.value)}
-            placeholder="Search 65 tools or type “scan cnic”, “shrink pdf”…"
+            placeholder="Search 65 tools or “scan cnic”…"
             aria-label="Search tools"
           />
           {query && (

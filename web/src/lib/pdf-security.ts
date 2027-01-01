@@ -15,100 +15,33 @@ import {
 import { safeName, stemOf, type Output } from "./file-utils";
 import type { Settings } from "./settings";
 
-// ISO 32000-1 Table 22: Standard 32-byte PDF encryption padding string
-const PDF_PADDING = new Uint8Array([
-  0x28, 0xbf, 0x4e, 0x5e, 0x4e, 0x75, 0x8a, 0x41,
-  0x64, 0x00, 0x4e, 0x56, 0xff, 0xfa, 0x01, 0x08,
-  0x2e, 0x2e, 0x00, 0xb6, 0xd0, 0x68, 0x3e, 0x80,
-  0x2f, 0x0c, 0xa9, 0xfe, 0x64, 0x53, 0x69, 0x7a,
-]);
+/*
+ * AES-256 PDF encryption (ISO 32000-2 Standard Security Handler, V=5 / R=6, crypt filter AESV3).
+ * Everything runs on-device with the platform WebCrypto implementation (Android System WebView).
+ */
 
-// Compact RFC 1321 MD5 implementation (required by ISO 32000-1 Standard Security Handler V=2/R=3)
-const MD5_K = new Uint32Array(64);
-const MD5_S = [
-  7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
-  5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
-  4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
-  6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
-];
-for (let i = 0; i < 64; i++) {
-  MD5_K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 0x100000000) >>> 0;
-}
+type Bytes = Uint8Array<ArrayBuffer>;
 
-export function md5(input: Uint8Array): Uint8Array {
-  const bitLen = input.length * 8;
-  const padLen = (((56 - ((input.length + 1) % 64)) + 64) % 64);
-  const buf = new Uint8Array(input.length + 1 + padLen + 8);
-  buf.set(input);
-  buf[input.length] = 0x80;
-  const view = new DataView(buf.buffer);
-  view.setUint32(buf.length - 8, bitLen >>> 0, true);
-  view.setUint32(buf.length - 4, Math.floor(bitLen / 0x100000000) >>> 0, true);
+const subtle = () => {
+  const api = globalThis.crypto?.subtle;
+  if (!api) throw new Error("Secure encryption is not available on this device.");
+  return api;
+};
 
-  let a0 = 0x67452301 >>> 0;
-  let b0 = 0xefcdab89 >>> 0;
-  let c0 = 0x98badcfe >>> 0;
-  let d0 = 0x10325476 >>> 0;
+const ZERO_IV = new Uint8Array(16);
 
-  const M = new Uint32Array(16);
-  for (let offset = 0; offset < buf.length; offset += 64) {
-    for (let j = 0; j < 16; j++) M[j] = view.getUint32(offset + j * 4, true);
-    let A = a0, B = b0, C = c0, D = d0;
-    for (let i = 0; i < 64; i++) {
-      let F: number, g: number;
-      if (i < 16) {
-        F = (B & C) | (~B & D);
-        g = i;
-      } else if (i < 32) {
-        F = (D & B) | (~D & C);
-        g = (5 * i + 1) % 16;
-      } else if (i < 48) {
-        F = B ^ C ^ D;
-        g = (3 * i + 5) % 16;
-      } else {
-        F = C ^ (B | ~D);
-        g = (7 * i) % 16;
-      }
-      const sum = (A + F + MD5_K[i] + M[g]) >>> 0;
-      const s = MD5_S[i];
-      const rot = ((sum << s) | (sum >>> (32 - s))) >>> 0;
-      A = D;
-      D = C;
-      C = B;
-      B = (B + rot) >>> 0;
-    }
-    a0 = (a0 + A) >>> 0;
-    b0 = (b0 + B) >>> 0;
-    c0 = (c0 + C) >>> 0;
-    d0 = (d0 + D) >>> 0;
-  }
-
-  const out = new Uint8Array(16);
-  const outView = new DataView(out.buffer);
-  outView.setUint32(0, a0, true);
-  outView.setUint32(4, b0, true);
-  outView.setUint32(8, c0, true);
-  outView.setUint32(12, d0, true);
+function randomBytes(length: number): Bytes {
+  const out = new Uint8Array(length);
+  globalThis.crypto.getRandomValues(out);
   return out;
 }
 
-export function rc4(key: Uint8Array, data: Uint8Array): Uint8Array {
-  const S = new Uint8Array(256);
-  for (let i = 0; i < 256; i++) S[i] = i;
-  let j = 0;
-  const kLen = key.length;
-  for (let i = 0; i < 256; i++) {
-    j = (j + S[i] + key[i % kLen]) & 0xff;
-    const tmp = S[i]; S[i] = S[j]; S[j] = tmp;
-  }
-  const out = new Uint8Array(data.length);
-  let i = 0;
-  j = 0;
-  for (let n = 0; n < data.length; n++) {
-    i = (i + 1) & 0xff;
-    j = (j + S[i]) & 0xff;
-    const tmp = S[i]; S[i] = S[j]; S[j] = tmp;
-    out[n] = data[n] ^ S[(S[i] + S[j]) & 0xff];
+function concatBytes(...arrays: Uint8Array[]): Bytes {
+  const out = new Uint8Array(arrays.reduce((sum, item) => sum + item.length, 0));
+  let pos = 0;
+  for (const item of arrays) {
+    out.set(item, pos);
+    pos += item.length;
   }
   return out;
 }
@@ -119,122 +52,118 @@ function toHex(bytes: Uint8Array): string {
   return s.toUpperCase();
 }
 
-function concatBytes(...arrays: Uint8Array[]): Uint8Array {
-  const len = arrays.reduce((s, a) => s + a.length, 0);
-  const out = new Uint8Array(len);
-  let pos = 0;
-  for (const arr of arrays) {
-    out.set(arr, pos);
-    pos += arr.length;
-  }
-  return out;
+async function digest(algorithm: "SHA-256" | "SHA-384" | "SHA-512", data: Uint8Array): Promise<Bytes> {
+  return new Uint8Array(await subtle().digest(algorithm, data as Bytes));
 }
 
-function padPdfPassword(password: string): Uint8Array {
-  const bytes = new Uint8Array(32);
-  const raw: number[] = [];
-  for (let i = 0; i < password.length && raw.length < 32; i++) {
-    raw.push(password.charCodeAt(i) & 0xff);
-  }
-  bytes.set(raw, 0);
-  if (raw.length < 32) {
-    bytes.set(PDF_PADDING.subarray(0, 32 - raw.length), raw.length);
-  }
-  return bytes;
+/** AES-CBC without padding. Input must be a multiple of 16 bytes; WebCrypto's PKCS#7 block is dropped. */
+async function aesCbcNoPad(key: Uint8Array, iv: Uint8Array, data: Uint8Array): Promise<Bytes> {
+  if (data.length % 16 !== 0) throw new Error("AES block alignment error.");
+  const cryptoKey = await subtle().importKey("raw", key as Bytes, { name: "AES-CBC" }, false, ["encrypt"]);
+  const padded = new Uint8Array(await subtle().encrypt({ name: "AES-CBC", iv: iv as Bytes }, cryptoKey, data as Bytes));
+  return padded.subarray(0, data.length);
 }
 
-function xorKey(key: Uint8Array, iter: number): Uint8Array {
-  const out = new Uint8Array(key.length);
-  for (let i = 0; i < key.length; i++) out[i] = key[i] ^ iter;
-  return out;
+/** UTF-8 password bytes, normalised (SASLprep approximation via NFKC) and capped at 127 bytes per ISO 32000-2. */
+export function passwordBytes(password: string): Bytes {
+  return new TextEncoder().encode(password.normalize("NFKC")).slice(0, 127);
 }
 
-function computeOwnerValue(userPw: string, ownerPw: string): Uint8Array {
-  let digest = md5(padPdfPassword(ownerPw || userPw));
-  for (let i = 0; i < 50; i++) digest = md5(digest);
-  const ownerKey = digest.subarray(0, 16);
-  let encrypted = padPdfPassword(userPw);
-  for (let i = 0; i < 20; i++) {
-    encrypted = rc4(xorKey(ownerKey, i), encrypted);
+/** ISO 32000-2 §7.6.4.3.4 Algorithm 2.B — hardened hash for revision 6. */
+export async function hardenedHash(password: Uint8Array, salt: Uint8Array, userData: Uint8Array = new Uint8Array(0)): Promise<Bytes> {
+  let k: Bytes = await digest("SHA-256", concatBytes(password, salt, userData));
+  let e: Bytes = new Uint8Array(0);
+  for (let round = 0; round < 64 || e[e.length - 1] > round - 32; round++) {
+    const block = concatBytes(password, k, userData);
+    const k1 = new Uint8Array(block.length * 64);
+    for (let i = 0; i < 64; i++) k1.set(block, i * block.length);
+    e = await aesCbcNoPad(k.subarray(0, 16), k.subarray(16, 32), k1);
+    let sum = 0;
+    for (let i = 0; i < 16; i++) sum += e[i];
+    const algorithm = (["SHA-256", "SHA-384", "SHA-512"] as const)[sum % 3];
+    k = await digest(algorithm, e);
   }
-  return encrypted;
+  return k.slice(0, 32);
 }
 
-function computeEncryptionKey(userPw: string, ownerValue: Uint8Array, permissions: number, fileId: Uint8Array): Uint8Array {
-  const pBytes = new Uint8Array(4);
-  new DataView(pBytes.buffer).setInt32(0, permissions, true);
-  let digest = md5(concatBytes(padPdfPassword(userPw), ownerValue, pBytes, fileId));
-  for (let i = 0; i < 50; i++) {
-    digest = md5(digest.subarray(0, 16));
-  }
-  return digest.subarray(0, 16);
+export interface Aes256SecurityValues {
+  fileKey: Bytes;
+  U: Bytes;
+  UE: Bytes;
+  O: Bytes;
+  OE: Bytes;
+  Perms: Bytes;
 }
 
-function computeUserValue(encKey: Uint8Array, fileId: Uint8Array): Uint8Array {
-  let encrypted = md5(concatBytes(PDF_PADDING, fileId));
-  for (let i = 0; i < 20; i++) {
-    encrypted = rc4(xorKey(encKey, i), encrypted);
-  }
-  const out = new Uint8Array(32);
-  out.set(encrypted, 0);
-  return out;
+/** Algorithms 8, 9 and 10 of ISO 32000-2: build U/UE, O/OE and Perms for a fresh random file key. */
+export async function buildAes256Security(userPassword: string, ownerPassword: string, permissions: number): Promise<Aes256SecurityValues> {
+  const fileKey = randomBytes(32);
+  const user = passwordBytes(userPassword);
+  const owner = passwordBytes(ownerPassword);
+
+  const userValidationSalt = randomBytes(8);
+  const userKeySalt = randomBytes(8);
+  const U = concatBytes(await hardenedHash(user, userValidationSalt), userValidationSalt, userKeySalt);
+  const UE = await aesCbcNoPad(await hardenedHash(user, userKeySalt), ZERO_IV, fileKey);
+
+  const ownerValidationSalt = randomBytes(8);
+  const ownerKeySalt = randomBytes(8);
+  const O = concatBytes(await hardenedHash(owner, ownerValidationSalt, U), ownerValidationSalt, ownerKeySalt);
+  const OE = await aesCbcNoPad(await hardenedHash(owner, ownerKeySalt, U), ZERO_IV, fileKey);
+
+  const perms = new Uint8Array(16);
+  new DataView(perms.buffer).setInt32(0, permissions, true);
+  perms.set([0xff, 0xff, 0xff, 0xff], 4);
+  perms.set([0x54 /* T: metadata encrypted */, 0x61, 0x64, 0x62], 8);
+  perms.set(randomBytes(4), 12);
+  const Perms = await aesCbcNoPad(fileKey, ZERO_IV, perms); // single block == AES-256-ECB
+
+  return { fileKey, U, UE, O, OE, Perms };
 }
 
-function objectKeyFor(encKey: Uint8Array, ref: PDFRef): Uint8Array {
-  const suffix = new Uint8Array(5);
-  const objNum = ref.objectNumber;
-  const genNum = ref.generationNumber;
-  suffix[0] = objNum & 0xff;
-  suffix[1] = (objNum >>> 8) & 0xff;
-  suffix[2] = (objNum >>> 16) & 0xff;
-  suffix[3] = genNum & 0xff;
-  suffix[4] = (genNum >>> 8) & 0xff;
-  return md5(concatBytes(encKey, suffix)).subarray(0, 16);
+/** AESV3 object encryption: random 16-byte IV prefix + AES-256-CBC with PKCS#7 padding. */
+async function encryptBytes(key: CryptoKey, plain: Uint8Array): Promise<Bytes> {
+  const iv = randomBytes(16);
+  const cipher = new Uint8Array(await subtle().encrypt({ name: "AES-CBC", iv }, key, plain as Bytes));
+  return concatBytes(iv, cipher);
 }
 
-function encryptPdfNode(node: PDFObject, objKey: Uint8Array): PDFObject {
-  if (node instanceof PDFString) {
-    const plain = node.asBytes();
-    return PDFHexString.of(toHex(rc4(objKey, plain)));
-  }
-  if (node instanceof PDFHexString) {
-    const plain = node.asBytes();
-    return PDFHexString.of(toHex(rc4(objKey, plain)));
+async function encryptPdfNode(node: PDFObject, key: CryptoKey): Promise<PDFObject> {
+  if (node instanceof PDFString || node instanceof PDFHexString) {
+    return PDFHexString.of(toHex(await encryptBytes(key, node.asBytes())));
   }
   if (node instanceof PDFRawStream) {
-    node.contents = rc4(objKey, node.contents);
-    encryptPdfDict(node.dict, objKey);
-    return node;
+    await encryptPdfDict(node.dict, key);
+    return PDFRawStream.of(node.dict, await encryptBytes(key, node.contents));
   }
   if (node instanceof PDFDict) {
-    encryptPdfDict(node, objKey);
+    await encryptPdfDict(node, key);
     return node;
   }
   if (node instanceof PDFArray) {
-    const arr = node.asArray();
-    for (let i = 0; i < arr.length; i++) {
-      const item = arr[i];
-      if (!(item instanceof PDFRef)) {
-        const replaced = encryptPdfNode(item, objKey);
-        if (replaced !== item) node.set(i, replaced);
-      }
+    const items = node.asArray();
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (item instanceof PDFRef) continue;
+      const replaced = await encryptPdfNode(item, key);
+      if (replaced !== item) node.set(i, replaced);
     }
     return node;
   }
   return node;
 }
 
-function encryptPdfDict(dict: PDFDict, objKey: Uint8Array) {
-  for (const [key, val] of dict.entries()) {
-    if (val instanceof PDFRef) continue;
-    const replaced = encryptPdfNode(val, objKey);
-    if (replaced !== val) dict.set(key, replaced);
+async function encryptPdfDict(dict: PDFDict, key: CryptoKey) {
+  for (const [name, value] of dict.entries()) {
+    if (value instanceof PDFRef) continue;
+    const replaced = await encryptPdfNode(value, key);
+    if (replaced !== value) dict.set(name, replaced);
   }
 }
 
 /**
- * Encrypts a PDF locally on-device with 128-bit Standard Security Handler (V=2, R=3)
- * without any external dependencies or cloud requests.
+ * Encrypts a PDF locally on-device with AES-256 (PDF 2.0 Standard Security Handler, V=5 / R=6).
+ * No external dependencies or network requests.
  */
 export async function lockPdfWithPassword(
   file: File,
@@ -258,56 +187,61 @@ export async function lockPdfWithPassword(
     throw new Error(`Could not open ${file.name}. If it already has a password, unlock it first.`);
   }
 
-  // Normalize indirect streams and object numbers without object streams
+  // Flatten object streams so every string and stream is an encryptable top-level object.
   const normalizedBytes = await initialDoc.save({ useObjectStreams: false });
   signal.throwIfAborted();
   const pdf = await PDFDocument.load(normalizedBytes, { updateMetadata: false });
 
-  progress("Encrypting PDF streams on your device…");
-  const fileId = new Uint8Array(16);
-  globalThis.crypto.getRandomValues(fileId);
-
-  // ISO 32000-1 permissions bitmask: allow printing optionally, require password to open
-  const permissions = settings.lockAllowPrint !== false ? -1852 : -3904;
-  const ownerValue = computeOwnerValue(password, password);
-  const encKey = computeEncryptionKey(password, ownerValue, permissions, fileId);
-  const userValue = computeUserValue(encKey, fileId);
+  progress("Encrypting with AES-256 on your device…");
+  // ISO 32000-2 Table 22. Reserved bits 7-8 and 13-32 set; bit 10 (accessibility) always allowed.
+  // Print (bit 3) + high-quality print (bit 12) follow the user's choice; copy, edit, annotate, forms, assemble denied.
+  const permissions = settings.lockAllowPrint !== false ? (0xfffffac4 | 0) : (0xfffff2c0 | 0);
+  // A random owner password keeps the print/copy restrictions meaningful for recipients.
+  const ownerPassword = toHex(randomBytes(24));
+  const security = await buildAes256Security(password, ownerPassword, permissions);
+  const key = await subtle().importKey("raw", security.fileKey, { name: "AES-CBC" }, false, ["encrypt"]);
 
   const objects = pdf.context.enumerateIndirectObjects();
   for (let i = 0; i < objects.length; i++) {
-    if (i % 64 === 0) signal.throwIfAborted();
+    if (i % 32 === 0) signal.throwIfAborted();
     const [ref, obj] = objects[i];
-    const objKey = objectKeyFor(encKey, ref);
-    const replaced = encryptPdfNode(obj, objKey);
-    if (replaced !== obj) {
-      pdf.context.assign(ref, replaced);
-    }
+    const replaced = await encryptPdfNode(obj, key);
+    if (replaced !== obj) pdf.context.assign(ref, replaced);
   }
 
+  const stdCF = pdf.context.obj({ AuthEvent: PDFName.of("DocOpen"), CFM: PDFName.of("AESV3"), Length: 32 });
   const encryptDict = pdf.context.obj({
     Filter: PDFName.of("Standard"),
-    V: 2,
-    R: 3,
-    Length: 128,
+    V: 5,
+    R: 6,
+    Length: 256,
+    CF: pdf.context.obj({ StdCF: stdCF }),
+    StmF: PDFName.of("StdCF"),
+    StrF: PDFName.of("StdCF"),
     P: permissions,
-    O: PDFHexString.of(toHex(ownerValue)),
-    U: PDFHexString.of(toHex(userValue)),
+    O: PDFHexString.of(toHex(security.O)),
+    U: PDFHexString.of(toHex(security.U)),
+    OE: PDFHexString.of(toHex(security.OE)),
+    UE: PDFHexString.of(toHex(security.UE)),
+    Perms: PDFHexString.of(toHex(security.Perms)),
+    EncryptMetadata: true,
   });
   const encryptRef = pdf.context.register(encryptDict);
-  const idHex = PDFHexString.of(toHex(fileId));
+  const idHex = PDFHexString.of(toHex(randomBytes(16)));
   pdf.context.trailerInfo.Encrypt = encryptRef;
   pdf.context.trailerInfo.ID = pdf.context.obj([idHex, idHex]);
 
   signal.throwIfAborted();
   const outBytes = await pdf.save({ useObjectStreams: false });
-  const blob = new Blob([outBytes as Uint8Array<ArrayBuffer>], { type: "application/pdf" });
+  const blob = new Blob([outBytes as Bytes], { type: "application/pdf" });
   const outName = safeName(settings.filename.trim().replace(/\.pdf$/i, ""), stemOf(file) + "-locked") + ".pdf";
+  const pages = pdf.getPageCount();
 
   return {
     name: outName,
     blob,
     originalBytes: file.size,
-    detail: `${pdf.getPageCount()} encrypted ${pdf.getPageCount() === 1 ? "page" : "pages"} · 128-bit password lock`,
+    detail: `${pages} encrypted ${pages === 1 ? "page" : "pages"} · AES-256 password lock`,
     warning: "Store your password safely. PrepMallow encrypts locally and cannot recover forgotten passwords.",
   };
 }

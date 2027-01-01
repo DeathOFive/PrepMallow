@@ -9,6 +9,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import androidx.webkit.WebViewAssetLoader;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -17,16 +18,39 @@ import java.util.HashMap;
 import java.util.Map;
 
 class LocalWorkspace extends WebViewClient {
-    private static final String HOST = "appassets.androidplatform.net";
+    static final String HOST = "appassets.androidplatform.net";
+    static final String ORIGIN = "https://" + HOST;
     private static final String ENTRY = "/workspace/index.html";
-    static final String HOME = "https://" + HOST + ENTRY;
+    static final String HOME = ORIGIN + ENTRY;
 
-    private final Context context;
-    private final FileImports imports;
+    private final WebViewAssetLoader assetLoader;
 
     LocalWorkspace(Context context, FileImports imports) {
-        this.context = context;
-        this.imports = imports;
+        WebViewAssetLoader.AssetsPathHandler assetsHandler = new WebViewAssetLoader.AssetsPathHandler(context);
+        this.assetLoader = new WebViewAssetLoader.Builder()
+            .setDomain(HOST)
+            .addPathHandler("/workspace/", path -> {
+                String fullPath = "/workspace/" + path;
+                if (!validAssetPath(fullPath)) return missing(403, "Forbidden");
+                WebResourceResponse asset = assetsHandler.handle("workspace/" + path);
+                if (asset == null || asset.getData() == null) return missing(404, "Not Found");
+                String type = mime(fullPath, asset.getMimeType());
+                String encoding = type.startsWith("text/") ? "UTF-8" : null;
+                return withSecurityHeaders(type, encoding, 200, "OK", asset.getData());
+            })
+            .addPathHandler("/import/", path -> {
+                if (path == null || !path.matches("[a-f0-9-]{36}")) return missing(404, "Not Found");
+                try {
+                    InputStream stream = imports.open(path);
+                    if (stream != null) {
+                        return withSecurityHeaders("application/octet-stream", null, 200, "OK", stream);
+                    }
+                } catch (IOException | RuntimeException unavailable) {
+                    return missing(404, "Not Found");
+                }
+                return missing(404, "Not Found");
+            })
+            .build();
     }
 
     @Override
@@ -38,25 +62,21 @@ class LocalWorkspace extends WebViewClient {
     public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
         Uri url = request.getUrl();
         String path = url.getPath();
-        if (!trusted(url) || !"GET".equals(request.getMethod()) || path == null) return missing(403, "Forbidden");
-        try {
-            if (path.matches("/import/[a-f0-9-]{36}") && !request.isForMainFrame()) {
-                InputStream stream = imports.open(path.substring("/import/".length()));
-                if (stream != null) return response("application/octet-stream", null, 200, "OK", stream);
-            }
-            if (validAssetPath(path) && (!request.isForMainFrame() || ENTRY.equals(path))) {
-                String type = mime(path);
-                String encoding = type.startsWith("text/") ? "UTF-8" : null;
-                return response(type, encoding, 200, "OK", context.getAssets().open(path.substring(1)));
-            }
-        } catch (IOException | RuntimeException unavailable) {
-            return missing(404, "Not Found");
+        if (!trusted(url) || !"GET".equals(request.getMethod()) || path == null) {
+            return missing(403, "Forbidden");
         }
-        return missing(404, "Not Found");
+        if (request.isForMainFrame() && !ENTRY.equals(path)) {
+            return missing(403, "Forbidden");
+        }
+        WebResourceResponse intercepted = assetLoader.shouldInterceptRequest(url);
+        return intercepted != null ? intercepted : missing(404, "Not Found");
     }
 
-    private static boolean trusted(Uri uri) {
-        return "https".equals(uri.getScheme()) && HOST.equals(uri.getEncodedAuthority()) && uri.getEncodedQuery() == null;
+    static boolean trusted(Uri uri) {
+        return uri != null
+            && "https".equals(uri.getScheme())
+            && HOST.equals(uri.getEncodedAuthority())
+            && uri.getEncodedQuery() == null;
     }
 
     private static boolean validAssetPath(String path) {
@@ -67,7 +87,7 @@ class LocalWorkspace extends WebViewClient {
         return true;
     }
 
-    private static String mime(String path) {
+    private static String mime(String path, String fallback) {
         if (path.endsWith(".html")) return "text/html";
         if (path.endsWith(".js") || path.endsWith(".mjs")) return "text/javascript";
         if (path.endsWith(".css")) return "text/css";
@@ -76,14 +96,14 @@ class LocalWorkspace extends WebViewClient {
         if (path.endsWith(".wasm")) return "application/wasm";
         if (path.endsWith(".ttf")) return "font/ttf";
         if (path.endsWith(".txt")) return "text/plain";
-        return "application/octet-stream";
+        return fallback != null && !fallback.isEmpty() ? fallback : "application/octet-stream";
     }
 
     private static WebResourceResponse missing(int status, String reason) {
-        return response("text/plain", "UTF-8", status, reason, new ByteArrayInputStream(new byte[0]));
+        return withSecurityHeaders("text/plain", "UTF-8", status, reason, new ByteArrayInputStream(new byte[0]));
     }
 
-    private static WebResourceResponse response(String mime, String encoding, int status, String reason, InputStream stream) {
+    private static WebResourceResponse withSecurityHeaders(String mime, String encoding, int status, String reason, InputStream stream) {
         Map<String, String> headers = new HashMap<>();
         headers.put("Cache-Control", "no-store");
         headers.put("X-Content-Type-Options", "nosniff");

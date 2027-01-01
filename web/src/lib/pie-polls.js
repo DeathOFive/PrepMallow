@@ -24,7 +24,12 @@ const fields={
  'compress-pdf':[pages,choice('targetPdfKB','Maximum size (KB)',['200','500','1000','2000'],true),choice('scanDetail','Page detail',['balanced','sharp','small'])],
  'watermark-file':[pages,text('watermark','Watermark text','Enter your text',true),choice('opacity','Opacity (%)',['15','28','50'],true)],
  'remove-image-metadata':[format()], 'rename-files':[text('nameBase','File prefix','document',true),choice('start','Starting number',['1','10','100'],true)],
- 'check-file':[choice('maxKB','Maximum size (KB)',['200','500','1000'],true),...dims('checkWidth','checkHeight',false)]
+ 'check-file':[choice('maxKB','Maximum size (KB)',['200','500','1000'],true),...dims('checkWidth','checkHeight',false)],
+ 'document-scanner':[choice('scanMode','Scan mode',[['Document','document'],['Book spread','book'],['Receipt','receipt']]),choice('scanFilter','Filter',[['Auto Enhance','auto'],['Color','color'],['Grayscale','grayscale'],['High-Contrast B&W','bw']])],
+ 'id-card-scanner':[choice('idCardType','Card format',[['ID-1 / CNIC','id1'],['Passport','passport']]),choice('idLayout','Page layout',[['Vertical','vertical'],['Side-by-side','side-by-side']])],
+ 'searchable-pdf':[choice('scanFilter','Page cleanup',[['Keep original','original'],['Auto Enhance','auto'],['High-Contrast B&W','bw']])],
+ 'sign-stamp-pdf':[choice('stampPreset','Stamp badge',[['None','none'],['Approved','approved'],['Verified','verified'],['Confidential','confidential']])],
+ 'pdf-lock':[text('lockPassword','Document password','Enter password',true)]
 };
 export function pollFields(slug,settings){
   return (fields[slug]||[]).map(field=>({...field, options:field.options?.map(o=>({...o}))}));

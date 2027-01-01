@@ -25,7 +25,12 @@ export function makeGuide(tools) {
     "check-file":"inspect dimensions size type details header",
     "rename-files":"rename filenames sequential prefix suffix",
     "create-zip":"bundle package pack zip archive",
-    "open-zip":"unzip unpack extract encrypted password zip64"
+    "open-zip":"unzip unpack extract encrypted password zip64",
+    "document-scanner":"camscanner scan camera perspective deskew shadow book spine receipt thermal",
+    "id-card-scanner":"cnic nadra id card passport front back license",
+    "searchable-pdf":"searchable ocr text layer embed selectable scan",
+    "sign-stamp-pdf":"sign signature stamp date approved verified annotate",
+    "pdf-lock":"lock password encrypt protect pdf security"
   };
   const info = {
     offline:["offline internet network wifi server cloud privacy safe data leave device ads analytics tracking account free online permissions",
@@ -109,10 +114,15 @@ export function makeGuide(tools) {
     else if(has(/(scanned|scan|image.only).*(text|words|ocr)|ocr.*pdf|text.*scanned/)&&(pdf||prev?.slug==="extract-pdf-text")){
       return say("Select up to 12 pages for printed English OCR. Proofread before saving.",{slug:"pdf-ocr",settings:{}});
     }
+    else if(has(/\b(?:scan|capture)\b.*\b(cnic|nadra|id\s*card|driver'?s?\s*licen[cs]e)\b|\b(cnic|id\s*card)\s+scan\b/))id="id-card-scanner";
+    else if(has(/\b(?:cam\s*scanner|document\s+scanner|scan\s+(?:a\s+|my\s+)?(?:document|receipt|book)|spine\s+split)\b/))id="document-scanner";
+    else if(has(/\bsearchable\s+pdf\b|\bmake\b.*\bpdf\b.*\bsearchable\b/))id="searchable-pdf";
     else if(has(/\b(exif|gps|geotag|location|metadata)\b/))id="remove-image-metadata";
     else if(has(/\b(cnic|redact|sensitive|emails?|personal details|card numbers?)\b/))id="privacy-review";
     else if(has(/\b(unzip|unpack|zip64)\b|(?:open|browse|extract|password|encrypted).*zip|zip.*(?:password|encrypted|extract)/))id="open-zip";
-    else if(has(/\b(password|encrypt|unlock)\w*\b/))return say("To open a protected PDF, enter its password in Open protected PDF. Adding new passwords is unavailable. For ZIP extraction, use a standard unencrypted Store or Deflate archive.");
+    else if(has(/\b(unlock|open\s+protected|remove\s+password)\b/)&&pdf)id="pdf-unlock";
+    else if(has(/\b(lock|encrypt|add\s+(?:a\s+)?password|set\s+(?:a\s+)?password|password[- ]protect)\b/)&&pdf)id="pdf-lock";
+    else if(has(/\b(password|encrypt|unlock)\w*\b/))return say("Use Lock PDF with password to encrypt a PDF, or Open protected PDF to unlock one with its password. For ZIP extraction, use a standard unencrypted Store or Deflate archive.",{slug:"pdf-lock",settings:{}});
     else if(has(/\b(ocr|transcribe|handwriting)\b|(?:text|words|writing).*(?:photo|image|screenshot|picture)|(?:photo|image|screenshot|picture).*\b(text|words)\b/)&&!pdf)id="image-ocr";
     else if(pdf&&has(/\b(text|txt|words)\b/)&&!smaller)id="extract-pdf-text";
     else if(has(/\b(recipe|workflow)\b|batch.*(compress|watermark)|rename.*zip/))id="photo-workflow";

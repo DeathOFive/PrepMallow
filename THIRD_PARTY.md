@@ -24,6 +24,9 @@ replace the licenses of the third-party works below.
 | DM Sans | Fontsource 5.3.0 | OFL-1.1 | https://github.com/googlefonts/dm-fonts |
 | Manrope | Fontsource 5.3.0 | OFL-1.1 | https://github.com/sharanda/manrope |
 | Fraunces | Fontsource 5.3.0 | OFL-1.1 | https://github.com/undercasetype/Fraunces |
+| AndroidX Activity, Core & WebKit | 1.10.1 / 1.16.0 / 1.13.0 | Apache-2.0 | https://android.googlesource.com/platform/frameworks/support |
+| Google ML Kit Document Scanner (Android) | 16.0.0 | Google APIs Terms (on-device via Play Services; automatic FOSS fallback on Web/AOSP) | https://developers.google.com/ml-kit/vision/doc-scanner |
+| Google ML Kit Text Recognition (Android) | 16.0.1 | Google APIs Terms (on-device; automatic local Tesseract fallback) | https://developers.google.com/ml-kit/vision/text-recognition/v2 |
 | Gradle wrapper | 8.13 | Apache-2.0 | https://github.com/gradle/gradle/tree/v8.13.0 |
 
 The bundled font license texts are in `LICENSES/`. Gradle's wrapper license is

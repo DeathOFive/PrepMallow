@@ -157,9 +157,91 @@ export function ToolOptions({ slug, settings, update }) {
                 }) }, "Reset crop")),
             format(), quality(),
         );
+    case "document-scanner":
+        return group(
+            presets("Enhancement filter", [
+                ["Auto Enhance", "auto"], ["Document Color", "color"], ["Grayscale", "grayscale"],
+                ["High-Contrast B&W", "bw"], ["Original", "original"],
+            ], scanFilter => update({ scanFilter }), value => settings.scanFilter === value),
+            inline(
+                select("scanOutput", "Export format", [["pdf", "Multi-page PDF"], ["jpeg", "Enhanced JPEGs"]]),
+                settings.scanOutput === "pdf" && select("pageSize", "Paper size", [["a4", "A4"], ["letter", "US Letter"], ["photo", "Fit to page image"]]),
+            ),
+            settings.scanMode === "book" && check("bookRtl", "Right-to-left book spine order", "Enable for Urdu or Arabic two-page spreads."),
+            settings.scanOutput === "pdf" && advanced("Margins, file size & filename",
+                inline(
+                    select("margin", "Page margins", [["0", "None"], ["12", "Narrow"], ["24", "Standard"]]),
+                    select("orientation", "Orientation", [["auto", "Automatic"], ["portrait", "Portrait"], ["landscape", "Landscape"]]),
+                ),
+                input("targetPdfKB", "Target PDF size (KB, optional)", "500", "Compresses scanned pages to fit upload portals.", true),
+                outputName("scanned-document"),
+            ),
+            settings.scanOutput === "jpeg" && outputName("scanned-page"),
+        );
+    case "id-card-scanner":
+        return group(
+            inline(
+                select("idLayout", "Single-page layout", [["vertical", "Stacked vertically"], ["side-by-side", "Side by side"]]),
+                select("idScale", "Card print scale", [["true", "True physical size"], ["large", "Large readable (1.3×)"]]),
+            ),
+            inline(
+                select("pageSize", "Paper sheet", [["a4", "A4 (210 × 297 mm)"], ["letter", "US Letter"]]),
+                select("scanFilter", "Card clarity", [["auto", "Auto Enhance"], ["color", "Original Color"], ["grayscale", "Grayscale"], ["bw", "High-Contrast B&W"]]),
+            ),
+            check("idWatermark", "Add diagonal verification watermark", "Protects ID copies from unauthorized reuse."),
+            settings.idWatermark && input("idWatermarkText", "Custom watermark text (optional)", "For Verification Only — Today's Date"),
+            outputName("id-card-sheet"),
+        );
+    case "searchable-pdf":
+        return group(
+            presets("Scan cleanup before OCR", [
+                ["Keep original", "original"], ["Auto Enhance", "auto"], ["High-Contrast B&W", "bw"],
+            ], scanFilter => update({ scanFilter }), value => settings.scanFilter === value),
+            pages("For PDF inputs, recognize up to 16 pages at a time."),
+            check("ocrAlsoTxt", "Also output plain-text (.txt) transcript"),
+            outputName("searchable-scan"),
+            note("Uses on-device ML Kit on Android or bundled offline Tesseract OCR on web."),
+        );
+    case "sign-stamp-pdf":
+        return group(
+            inline(
+                input("signPage", "Target page", "1", "Used when Page range is blank.", true),
+                input("range", "Or page range (optional)", "e.g. 1, 3 or all"),
+            ),
+            slider("signScale", "Signature size", 12, 55),
+            select("stampPreset", "Approval / status stamp", [
+                ["none", "No status badge"], ["approved", "APPROVED"], ["verified", "VERIFIED"],
+                ["confidential", "CONFIDENTIAL"], ["paid", "PAID"], ["custom", "Custom stamp text"],
+            ]),
+            settings.stampPreset === "custom" && input("stampText", "Custom stamp label", "RECEIVED"),
+            check("stampDate", "Include today’s date stamp"),
+            outputName("signed-document"),
+        );
+    case "pdf-lock":
+        return group(
+            field("lockPassword", "Document password", h("input", {
+                type: "password",
+                value: settings.lockPassword,
+                placeholder: "At least 4 characters",
+                autoComplete: "new-password",
+                maxLength: 64,
+                onChange: change("lockPassword"),
+            }), "Recipients will need this password to open the PDF."),
+            field("lockConfirm", "Confirm password", h("input", {
+                type: "password",
+                value: settings.lockConfirm,
+                placeholder: "Re-enter password",
+                autoComplete: "new-password",
+                maxLength: 64,
+                onChange: change("lockConfirm"),
+            })),
+            check("lockAllowPrint", "Allow printing after password unlock"),
+            outputName("protected-document"),
+            note("Encrypted locally with AES-256 (PDF 2.0 standard security). Forgotten passwords cannot be recovered."),
+        );
     case "images-to-pdf":
         return group(
-            select("pageSize", "Paper size", [["a4", "A4"], ["a5", "A5"], ["letter", "US Letter"], ["legal", "US Legal"], ["photo", "Match each photo"]]),
+            select("pageSize", "Paper size", [["a4", "A4"], ["a5", "A5"], ["letter", "US Letter"], ["legal", "US Legal"], ["photo", "Fit to each image"]]),
             inline(
                 settings.pageSize !== "photo" && select("orientation", "Orientation", [["auto", "Automatic"], ["portrait", "Portrait"], ["landscape", "Landscape"]]),
                 select("margin", "Page margins", [["0", "None"], ["12", "Narrow"], ["24", "Standard"], ["42", "Wide"]]),
@@ -169,7 +251,11 @@ export function ToolOptions({ slug, settings, update }) {
                 select("photoFit", "How photos fit", [["contain", "Fit whole photo"], ["crop", "Fill the frame"]]),
             ),
             select("photoQuality", "Photo detail", [["compact", "Smaller file"], ["balanced", "Balanced"], ["high", "Higher detail"]]),
-            outputName("photos"),
+            advanced("Target PDF file size & filename",
+                input("targetPdfKB", "Target maximum size (KB, optional)", "e.g. 500", "Automatically adjusts image compression to fit.", true),
+                presets("PDF size presets", [["500 KB", "500"], ["1 MB", "1000"], ["2 MB", "2000"]], targetPdfKB => update({ targetPdfKB }), v => settings.targetPdfKB === v),
+                outputName("photos"),
+            ),
         );
     case "merge-pdf":
         return group(outputName("merged"),

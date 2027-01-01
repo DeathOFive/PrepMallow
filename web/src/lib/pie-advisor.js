@@ -144,8 +144,8 @@ export function makeAdvisor(tools) {
       return {text:"Use a size from 5 to "+cap+" KB. For example, 0.5 MB is 500 KB.",dismiss:true};
     if(dimensions && (+dimensions[1]<1 || +dimensions[2]<1 || +dimensions[1]>6000 || +dimensions[2]>6000 || dimensions[1]*dimensions[2]>24000000))
       return {text:"Use 1 to 6,000 pixels per side, up to 24 million pixels total.",dismiss:true};
-    if(pdf && /\b(protect|encrypt|set (?:a )?password|add (?:a )?password)\b/.test(q) && !/remove|open|unlock/.test(q))
-      return {text:"I can open a protected PDF with its existing password or redact an area. Adding a password isn’t available.",dismiss:true};
+    if(pdf && /\b(protect|encrypt|lock|set (?:a )?password|add (?:a )?password)\b/.test(q) && !/remove|open|unlock/.test(q))
+      return forPlan(plan("pdf-lock"),asking);
     if (/\b(video|mp4|mp3|audio|music|rar|7z|translate|translation|remove background)\b/.test(q) && !/in (this|the) (file|document)/.test(q))
       return {text:"That task isn’t available here. I can help with images, PDFs, Office files, text or ZIP archives.",dismiss:true};
 

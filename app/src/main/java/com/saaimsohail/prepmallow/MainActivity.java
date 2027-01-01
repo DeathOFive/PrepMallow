@@ -3,7 +3,7 @@
  */
 package com.saaimsohail.prepmallow;
 
-import android.app.Activity;
+import android.animation.ValueAnimator;
 import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
@@ -11,19 +11,22 @@ import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
-import android.graphics.Insets;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PersistableBundle;
 import android.provider.DocumentsContract;
+import android.util.Base64;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowInsets;
-import android.view.WindowInsetsController;
-import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -32,43 +35,95 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
-import android.window.OnBackInvokedCallback;
-import android.window.OnBackInvokedDispatcher;
+
+import androidx.activity.ComponentActivity;
+import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResult;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.IntentSenderRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.webkit.JavaScriptReplyProxy;
+import androidx.webkit.WebMessageCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions;
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning;
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult;
+import com.google.mlkit.vision.text.Text;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
+
+import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public final class MainActivity extends Activity {
+public final class MainActivity extends ComponentActivity {
     private static final int BACKGROUND = Color.rgb(13, 13, 22);
-    private static final int PICK_FILES = 11;
-    private static final int PICK_FOLDER = 12;
-    private static final int SAVE_FILE = 13;
     private static final int MIN_WEBVIEW_MAJOR = 110;
+    private static final int MAX_OCR_BASE64_CHARS = 22_000_000;
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private FrameLayout frame;
     private WebView web;
     private FileImports imports;
     private FileExports exports;
+    private volatile JavaScriptReplyProxy replyProxy;
     private boolean ready;
     private Intent pendingShare;
     private volatile boolean systemDialogOpen;
     private volatile boolean finishingExport;
     private FileExports.Output pendingSave;
-    private OnBackInvokedCallback backCallback;
+    private String pendingSaveReplyId;
+    private String pendingScanReplyId;
+    private String pendingBackId;
+    private Runnable pendingBackTimeout;
+    private JSONObject latestInsets = new JSONObject();
+    private PiePack pack;
+    private volatile boolean playIntro;
+    private TextRecognizer textRecognizer;
 
-    @Override public void onCreate(Bundle state) {
+    private ActivityResultLauncher<Intent> pickFilesLauncher;
+    private ActivityResultLauncher<Intent> pickFolderLauncher;
+    private ActivityResultLauncher<Intent> saveFileLauncher;
+    private ActivityResultLauncher<IntentSenderRequest> documentScanLauncher;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        registerLaunchers();
         super.onCreate(state);
-        playIntro=state==null && Intent.ACTION_MAIN.equals(getIntent().getAction()) && android.animation.ValueAnimator.areAnimatorsEnabled();
-        pack=new PiePack(getNoBackupFilesDir(),this::packEvent);
-        imports = new FileImports(getContentResolver(), getPackageName() + ".exports");
+        playIntro = state == null
+            && Intent.ACTION_MAIN.equals(getIntent().getAction())
+            && ValueAnimator.areAnimatorsEnabled();
+        pack = new PiePack(getNoBackupFilesDir(), this::packEvent);
+        imports = new FileImports(this, getPackageName() + ".exports");
         exports = new FileExports(this);
         if (state != null && FileExports.validId(state.getString("save-id"))) {
-            pendingSave = new FileExports.Output(state.getString("save-id"), state.getString("save-name"), state.getString("save-mime"), false);
+            String action = state.getString("save-action", "saveAs");
+            pendingSave = new FileExports.Output(
+                state.getString("save-id"),
+                state.getString("save-name"),
+                state.getString("save-mime"),
+                action
+            );
             systemDialogOpen = true;
         }
         String keepId = pendingSave == null ? null : pendingSave.id;
@@ -78,22 +133,55 @@ public final class MainActivity extends Activity {
         frame.setBackgroundColor(BACKGROUND);
         setContentView(frame);
         applySystemBars();
-        if (Build.VERSION.SDK_INT >= 33) {
-            backCallback = this::handleBack;
-            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCallback);
-        }
-        if (state == null) rememberShare(getIntent());
-        else pendingShare = state.getParcelable("pending-share");
 
-        if (!modernWebView()) {
-            showMessage("Update Android System WebView", "PrepMallow requires Android System WebView version 110 or later. Update it on this device, then reopen PrepMallow.");
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                handleBack();
+            }
+        });
+
+        if (state == null) rememberShare(getIntent());
+        else pendingShare = readSavedIntent(state, "pending-share");
+
+        if (!modernWebView() || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            showMessage("Update Android System WebView",
+                "PrepMallow requires Android System WebView version 110 or later. Update it on this device, then reopen PrepMallow.");
             return;
         }
         try {
             openWorkspace(state);
         } catch (RuntimeException unavailable) {
-            showMessage("Could not open PrepMallow", "Check that Android System WebView is enabled, then reopen PrepMallow.");
+            showMessage("Could not open PrepMallow",
+                "Check that Android System WebView is enabled, then reopen PrepMallow.");
         }
+    }
+
+    private void registerLaunchers() {
+        pickFilesLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> handlePickerResult(false, result)
+        );
+        pickFolderLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> handlePickerResult(true, result)
+        );
+        saveFileLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            this::handleSaveResult
+        );
+        documentScanLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartIntentSenderForResult(),
+            this::handleDocumentScanResult
+        );
+    }
+
+    @SuppressWarnings("deprecation")
+    private static Intent readSavedIntent(Bundle state, String key) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            return state.getParcelable(key, Intent.class);
+        }
+        return state.getParcelable(key);
     }
 
     private void openWorkspace(Bundle state) {
@@ -112,16 +200,26 @@ public final class MainActivity extends Activity {
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setSupportMultipleWindows(false);
         web.setWebViewClient(new LocalWorkspace(this, imports) {
-            @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 if (view == web) {
                     closeWorkspace();
-                    showMessage("PrepMallow needs to reopen", "The workspace stopped. Reopen it and try processing fewer or smaller files.");
+                    showMessage("PrepMallow needs to reopen",
+                        "The workspace stopped. Reopen it and try processing fewer or smaller files.");
                 }
                 return true;
             }
         });
-        web.addJavascriptInterface(new AndroidBridge(), "PrepMallowAndroid");
-        frame.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        WebViewCompat.addWebMessageListener(
+            web,
+            "PrepMallowBridge",
+            Collections.singleton(LocalWorkspace.ORIGIN),
+            this::onWebMessage
+        );
+        frame.addView(web, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ));
         String route = state == null ? null : state.getString("route");
         web.loadUrl(LocalWorkspace.HOME + (route == null ? "" : route));
     }
@@ -135,23 +233,450 @@ public final class MainActivity extends Activity {
     }
 
     private void applySystemBars() {
-        if (Build.VERSION.SDK_INT >= 30) {
-            getWindow().setDecorFitsSystemWindows(false);
-            WindowInsetsController controller = getWindow().getInsetsController();
-            if (controller != null) {
-                int appearance = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-                controller.setSystemBarsAppearance(0, appearance);
-            }
-            frame.setOnApplyWindowInsetsListener((view, insets) -> {
-                Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-                Insets keyboard = insets.getInsets(WindowInsets.Type.ime());
-                view.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, keyboard.bottom));
-                return WindowInsets.CONSUMED;
-            });
-            frame.requestApplyInsets();
-        } else {
-            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), frame);
+        controller.setAppearanceLightStatusBars(false);
+        controller.setAppearanceLightNavigationBars(false);
+
+        ViewCompat.setOnApplyWindowInsetsListener(frame, (view, windowInsets) -> {
+            Insets bars = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+            );
+            Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
+            boolean keyboardOpen = windowInsets.isVisible(WindowInsetsCompat.Type.ime()) && ime.bottom > bars.bottom;
+            float density = Math.max(1f, getResources().getDisplayMetrics().density);
+            int top = Math.round(bars.top / density);
+            int right = Math.round(bars.right / density);
+            int bottom = Math.round(bars.bottom / density);
+            int left = Math.round(bars.left / density);
+            int imeBottom = Math.round(ime.bottom / density);
+            int keyboardLift = Math.max(0, imeBottom - bottom);
+
+            try {
+                JSONObject next = new JSONObject()
+                    .put("top", top)
+                    .put("right", right)
+                    .put("bottom", bottom)
+                    .put("left", left)
+                    .put("imeBottom", imeBottom)
+                    .put("keyboardLift", keyboardLift)
+                    .put("keyboardOpen", keyboardOpen);
+                latestInsets = next;
+                postBridgeMessage(new JSONObject().put("type", "insets").put("insets", next));
+            } catch (JSONException ignored) { }
+
+            view.setPadding(0, 0, 0, 0);
+            return WindowInsetsCompat.CONSUMED;
+        });
+        ViewCompat.requestApplyInsets(frame);
+    }
+
+    private void onWebMessage(
+        WebView view,
+        WebMessageCompat message,
+        Uri sourceOrigin,
+        boolean isMainFrame,
+        JavaScriptReplyProxy proxy
+    ) {
+        if (!isMainFrame || sourceOrigin == null || !LocalWorkspace.ORIGIN.equals(sourceOrigin.toString())) {
+            return;
         }
+        String raw = message.getData();
+        if (raw == null || raw.isEmpty()) return;
+        this.replyProxy = proxy;
+
+        JSONObject req;
+        try {
+            req = new JSONObject(raw);
+        } catch (JSONException malformed) {
+            return;
+        }
+
+        String id = req.optString("id", "");
+        String type = req.optString("type", "");
+        try {
+            switch (type) {
+                case "handshake": {
+                    JSONObject caps = new JSONObject()
+                        .put("documentScanner", true)
+                        .put("mlkitOcr", true)
+                        .put("mediaStore", true)
+                        .put("haptics", true);
+                    postBridgeMessage(new JSONObject()
+                        .put("type", "init")
+                        .put("id", id)
+                        .put("playIntro", takeIntro())
+                        .put("piePackState", piePackState())
+                        .put("piePackMessage", pack != null ? pack.message() : "")
+                        .put("insets", latestInsets)
+                        .put("capabilities", caps));
+                    break;
+                }
+                case "ready": {
+                    if (web != null && !isDestroyed()) {
+                        ready = true;
+                        postBridgeMessage(new JSONObject().put("type", "insets").put("insets", latestInsets));
+                        processShare();
+                    }
+                    replyOk(id);
+                    break;
+                }
+                case "backReply": {
+                    if (!id.isEmpty() && id.equals(pendingBackId)) {
+                        clearBackTimeout();
+                        if (!req.optBoolean("handled", false)) {
+                            finish();
+                        }
+                    }
+                    break;
+                }
+                case "haptic": {
+                    performHaptic(req.optString("kind", "tick"));
+                    break;
+                }
+                case "copy": {
+                    String text = req.optString("text", "");
+                    boolean ok = copyText(text);
+                    postBridgeMessage(new JSONObject().put("type", "reply").put("id", id).put("ok", ok));
+                    break;
+                }
+                case "pick": {
+                    String kind = req.optString("kind", "any");
+                    boolean multiple = req.optBoolean("multiple", false);
+                    boolean folder = req.optBoolean("folder", false);
+                    pickFiles(kind, multiple, folder);
+                    replyOk(id);
+                    break;
+                }
+                case "beginExport": {
+                    String action = req.optString("action", "save");
+                    String name = req.optString("name", "PrepMallow-file");
+                    String mime = req.optString("mime", "application/octet-stream");
+                    long size = req.optLong("size", -1L);
+                    String exportId = (systemDialogOpen || finishingExport)
+                        ? ""
+                        : exports.begin(action, name, mime, size);
+                    postBridgeMessage(new JSONObject()
+                        .put("type", "reply")
+                        .put("id", id)
+                        .put("exportId", exportId));
+                    break;
+                }
+                case "appendExport": {
+                    String exportId = req.optString("exportId", "");
+                    String chunk = req.optString("chunk", "");
+                    boolean ok = exports.append(exportId, chunk);
+                    postBridgeMessage(new JSONObject().put("type", "reply").put("id", id).put("ok", ok));
+                    break;
+                }
+                case "finishExport": {
+                    String exportId = req.optString("exportId", "");
+                    FileExports.Output output = exports.finish(exportId);
+                    if (output == null) {
+                        postBridgeMessage(new JSONObject()
+                            .put("type", "reply")
+                            .put("id", id)
+                            .put("ok", false)
+                            .put("error", "Could not finalize the export payload."));
+                    } else {
+                        finishingExport = true;
+                        launchExport(output, id);
+                    }
+                    break;
+                }
+                case "cancelExport": {
+                    exports.cancel(req.optString("exportId", ""));
+                    replyOk(id);
+                    break;
+                }
+                case "startDocumentScan": {
+                    int pageLimit = Math.max(1, Math.min(40, req.optInt("pageLimit", 20)));
+                    boolean allowGallery = req.optBoolean("allowGallery", true);
+                    startDocumentScan(id, pageLimit, allowGallery);
+                    break;
+                }
+                case "recognizeText": {
+                    String base64 = req.optString("imageBase64", "");
+                    recognizeTextOnDevice(id, base64);
+                    break;
+                }
+                case "installPiePack": {
+                    if (PieModel.NEON && pack != null) pack.download();
+                    replyOk(id);
+                    break;
+                }
+                case "stopPiePack": {
+                    if (pack != null) pack.stop();
+                    replyOk(id);
+                    break;
+                }
+                case "clearPieContext": {
+                    if (pack != null) pack.forget();
+                    replyOk(id);
+                    break;
+                }
+                case "askLocalPie": {
+                    askLocalPie(
+                        req.optString("requestId", id),
+                        req.optString("question", null),
+                        req.optString("facts", null),
+                        req.optString("history", null)
+                    );
+                    replyOk(id);
+                    break;
+                }
+                default:
+                    break;
+            }
+        } catch (JSONException ignored) { }
+    }
+
+    private synchronized boolean takeIntro() {
+        boolean show = playIntro;
+        playIntro = false;
+        return show;
+    }
+
+    private String piePackState() {
+        return (PieModel.NEON && pack != null) ? pack.state() : "unsupported";
+    }
+
+    private void askLocalPie(String requestId, String q, String facts, String history) {
+        if (!"ready".equals(piePackState()) || q == null || facts == null || history == null
+            || q.length() > 360 || facts.length() > 550 || history.length() > 6000) {
+            packEvent(requestId, "error", "PIE isn’t ready yet. Try again in a moment.");
+            return;
+        }
+        try {
+            JSONArray previous = new JSONArray(history);
+            int count = Math.min(3, previous.length());
+            String[][] turns = new String[count][2];
+            for (int i = 0; i < count; i++) {
+                JSONObject turn = previous.getJSONObject(previous.length() - count + i);
+                turns[i][0] = turn.getString("question");
+                turns[i][1] = turn.getString("answer");
+            }
+            pack.ask(requestId, q, facts, turns);
+        } catch (JSONException invalid) {
+            packEvent(requestId, "error", "Could not read this conversation. Clear chat and try again.");
+        }
+    }
+
+    private void performHaptic(String kind) {
+        if (web == null) return;
+        int constant;
+        if ("confirm".equals(kind) && Build.VERSION.SDK_INT >= 30) {
+            constant = HapticFeedbackConstants.CONFIRM;
+        } else if ("reject".equals(kind) && Build.VERSION.SDK_INT >= 30) {
+            constant = HapticFeedbackConstants.REJECT;
+        } else {
+            constant = HapticFeedbackConstants.CLOCK_TICK;
+        }
+        web.performHapticFeedback(constant);
+    }
+
+    private boolean copyText(String text) {
+        if (text == null || text.isEmpty() || text.length() > 200_000) return false;
+        ClipData clip = ClipData.newPlainText("PrepMallow text", text);
+        if (Build.VERSION.SDK_INT >= 33) {
+            PersistableBundle options = new PersistableBundle();
+            options.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
+            clip.getDescription().setExtras(options);
+        }
+        ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+        if (clipboard == null) return false;
+        clipboard.setPrimaryClip(clip);
+        return true;
+    }
+
+    private void startDocumentScan(String replyId, int pageLimit, boolean allowGallery) {
+        if (systemDialogOpen || finishingExport) {
+            replyError(replyId, "Finish the current file action first.");
+            return;
+        }
+        GmsDocumentScannerOptions options = new GmsDocumentScannerOptions.Builder()
+            .setGalleryImportAllowed(allowGallery)
+            .setPageLimit(pageLimit)
+            .setResultFormats(
+                GmsDocumentScannerOptions.RESULT_FORMAT_JPEG,
+                GmsDocumentScannerOptions.RESULT_FORMAT_PDF
+            )
+            .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+            .build();
+
+        systemDialogOpen = true;
+        pendingScanReplyId = replyId;
+        GmsDocumentScanning.getClient(options)
+            .getStartScanIntent(this)
+            .addOnSuccessListener(intentSender -> {
+                if (isFinishing() || isDestroyed()) {
+                    systemDialogOpen = false;
+                    pendingScanReplyId = null;
+                    return;
+                }
+                try {
+                    documentScanLauncher.launch(new IntentSenderRequest.Builder(intentSender).build());
+                } catch (RuntimeException unavailable) {
+                    systemDialogOpen = false;
+                    String id = pendingScanReplyId;
+                    pendingScanReplyId = null;
+                    replyFallback(id, "Scanner UI could not launch on this device.");
+                }
+            })
+            .addOnFailureListener(error -> {
+                systemDialogOpen = false;
+                String id = pendingScanReplyId;
+                pendingScanReplyId = null;
+                replyFallback(id, "On-device Play Services scanner is unavailable; using built-in local scanner.");
+            });
+    }
+
+    private void handleDocumentScanResult(ActivityResult result) {
+        systemDialogOpen = false;
+        String replyId = pendingScanReplyId;
+        pendingScanReplyId = null;
+        if (replyId == null) return;
+
+        if (result.getResultCode() != RESULT_OK || result.getData() == null) {
+            try {
+                postBridgeMessage(new JSONObject()
+                    .put("type", "reply")
+                    .put("id", replyId)
+                    .put("cancelled", true));
+            } catch (JSONException ignored) { }
+            return;
+        }
+
+        GmsDocumentScanningResult scanResult = GmsDocumentScanningResult.fromActivityResultIntent(result.getData());
+        if (scanResult == null) {
+            replyError(replyId, "No scanned pages were returned.");
+            return;
+        }
+        List<Uri> pageUris = new ArrayList<>();
+        if (scanResult.getPages() != null) {
+            for (GmsDocumentScanningResult.Page page : scanResult.getPages()) {
+                if (page != null && page.getImageUri() != null) {
+                    pageUris.add(page.getImageUri());
+                }
+            }
+        }
+        Uri pdfUri = scanResult.getPdf() != null ? scanResult.getPdf().getUri() : null;
+        io.execute(() -> {
+            JSONObject imported = imports.fromScanResult(pageUris, pdfUri);
+            try {
+                postBridgeMessage(new JSONObject()
+                    .put("type", "reply")
+                    .put("id", replyId)
+                    .put("ok", true)
+                    .put("scan", imported));
+            } catch (JSONException ignored) { }
+        });
+    }
+
+    private synchronized TextRecognizer getOrCreateRecognizer() {
+        if (textRecognizer == null) {
+            textRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+        }
+        return textRecognizer;
+    }
+
+    private void recognizeTextOnDevice(String replyId, String imageBase64) {
+        if (imageBase64 == null || imageBase64.isEmpty() || imageBase64.length() > MAX_OCR_BASE64_CHARS) {
+            replyFallback(replyId, "Image payload unsuitable for native OCR bridge.");
+            return;
+        }
+        io.execute(() -> {
+            Bitmap bitmap = null;
+            try {
+                byte[] decoded = Base64.decode(imageBase64, Base64.DEFAULT);
+                bitmap = BitmapFactory.decodeByteArray(decoded, 0, decoded.length);
+                if (bitmap == null) {
+                    replyFallback(replyId, "Could not decode image for native OCR.");
+                    return;
+                }
+                final int width = Math.max(1, bitmap.getWidth());
+                final int height = Math.max(1, bitmap.getHeight());
+                final Bitmap captured = bitmap;
+                bitmap = null;
+                InputImage inputImage = InputImage.fromBitmap(captured, 0);
+                getOrCreateRecognizer()
+                    .process(inputImage)
+                    .addOnSuccessListener(visionText -> {
+                        captured.recycle();
+                        try {
+                            JSONArray blocks = new JSONArray();
+                            for (Text.TextBlock block : visionText.getTextBlocks()) {
+                                Rect box = block.getBoundingBox();
+                                JSONObject item = new JSONObject()
+                                    .put("text", block.getText());
+                                if (box != null) {
+                                    item.put("left", Math.max(0.0, (double) box.left / width))
+                                        .put("top", Math.max(0.0, (double) box.top / height))
+                                        .put("right", Math.min(1.0, (double) box.right / width))
+                                        .put("bottom", Math.min(1.0, (double) box.bottom / height));
+                                }
+                                blocks.put(item);
+                            }
+                            JSONObject ocr = new JSONObject()
+                                .put("text", visionText.getText())
+                                .put("width", width)
+                                .put("height", height)
+                                .put("blocks", blocks);
+                            postBridgeMessage(new JSONObject()
+                                .put("type", "reply")
+                                .put("id", replyId)
+                                .put("ok", true)
+                                .put("ocr", ocr));
+                        } catch (JSONException ignored) { }
+                    })
+                    .addOnFailureListener(failure -> {
+                        captured.recycle();
+                        replyFallback(replyId, "Native ML Kit OCR unavailable; using bundled local OCR.");
+                    });
+            } catch (IllegalArgumentException | OutOfMemoryError problem) {
+                if (bitmap != null) bitmap.recycle();
+                replyFallback(replyId, "Native OCR memory limit reached; using local worker fallback.");
+            }
+        });
+    }
+
+    private void replyOk(String id) {
+        if (id == null || id.isEmpty()) return;
+        try {
+            postBridgeMessage(new JSONObject().put("type", "reply").put("id", id).put("ok", true));
+        } catch (JSONException ignored) { }
+    }
+
+    private void replyError(String id, String error) {
+        if (id == null || id.isEmpty()) return;
+        try {
+            postBridgeMessage(new JSONObject()
+                .put("type", "reply")
+                .put("id", id)
+                .put("ok", false)
+                .put("error", error));
+        } catch (JSONException ignored) { }
+    }
+
+    private void replyFallback(String id, String reason) {
+        if (id == null || id.isEmpty()) return;
+        try {
+            postBridgeMessage(new JSONObject()
+                .put("type", "reply")
+                .put("id", id)
+                .put("ok", false)
+                .put("fallback", true)
+                .put("error", reason));
+        } catch (JSONException ignored) { }
+    }
+
+    private void postBridgeMessage(JSONObject message) {
+        runOnUiThread(() -> {
+            JavaScriptReplyProxy proxy = replyProxy;
+            if (proxy != null && web != null && !isDestroyed()) {
+                proxy.postMessage(message.toString());
+            }
+        });
     }
 
     private void showMessage(String title, String message) {
@@ -164,10 +689,12 @@ public final class MainActivity extends Activity {
         TextView heading = new TextView(this);
         heading.setText(title);
         heading.setTextSize(22);
+        heading.setTextColor(Color.WHITE);
         heading.setGravity(Gravity.CENTER);
         TextView body = new TextView(this);
         body.setText(message);
         body.setTextSize(16);
+        body.setTextColor(Color.rgb(195, 191, 214));
         body.setGravity(Gravity.CENTER);
         body.setPadding(0, padding / 2, 0, padding);
         Button retry = new Button(this);
@@ -176,10 +703,14 @@ public final class MainActivity extends Activity {
         content.addView(heading);
         content.addView(body);
         content.addView(retry);
-        frame.addView(content, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        frame.addView(content, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ));
     }
 
-    @Override protected void onNewIntent(Intent intent) {
+    @Override
+    protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         rememberShare(intent);
         processShare();
@@ -188,7 +719,9 @@ public final class MainActivity extends Activity {
     private void rememberShare(Intent intent) {
         if (intent == null) return;
         String action = intent.getAction();
-        if (Intent.ACTION_SEND.equals(action) || Intent.ACTION_SEND_MULTIPLE.equals(action)) pendingShare = intent;
+        if (Intent.ACTION_SEND.equals(action) || Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+            pendingShare = intent;
+        }
     }
 
     private void processShare() {
@@ -220,79 +753,121 @@ public final class MainActivity extends Activity {
         }
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         systemDialogOpen = true;
-        try { startActivityForResult(intent, folder ? PICK_FOLDER : PICK_FILES); }
-        catch (RuntimeException unavailable) {
+        try {
+            if (folder) pickFolderLauncher.launch(intent);
+            else pickFilesLauncher.launch(intent);
+        } catch (RuntimeException unavailable) {
             systemDialogOpen = false;
             publishImport(FileImports.warning("picker", "No Android file picker is available."));
         }
     }
 
-    @Override protected void onActivityResult(int request, int result, Intent data) {
-        super.onActivityResult(request, result, data);
-        if (request == PICK_FILES || request == PICK_FOLDER) {
-            systemDialogOpen = false;
-            if (result != RESULT_OK || data == null) {
-                publishImport(FileImports.warning("picker", null));
-            } else {
-                io.execute(() -> publishImport(request == PICK_FOLDER
-                    ? imports.fromTree(data.getData()) : imports.fromIntent("picker", data)));
-            }
-        } else if (request == SAVE_FILE) {
-            systemDialogOpen = false;
-            FileExports.Output output = pendingSave;
-            pendingSave = null;
-            if (output == null) return;
-            if (result == RESULT_OK && data != null && data.getData() != null) {
-                io.execute(() -> saveToUri(output, data.getData()));
-            } else {
-                FileExports.remove(this, output.id);
-                finishingExport = false;
-            }
+    private void handlePickerResult(boolean folder, ActivityResult activityResult) {
+        systemDialogOpen = false;
+        Intent data = activityResult.getData();
+        if (activityResult.getResultCode() != RESULT_OK || data == null) {
+            publishImport(FileImports.warning("picker", null));
+        } else {
+            io.execute(() -> publishImport(folder
+                ? imports.fromTree(data.getData())
+                : imports.fromIntent("picker", data)));
+        }
+    }
+
+    private void handleSaveResult(ActivityResult activityResult) {
+        systemDialogOpen = false;
+        FileExports.Output output = pendingSave;
+        String replyId = pendingSaveReplyId;
+        pendingSave = null;
+        pendingSaveReplyId = null;
+        if (output == null) return;
+        Intent data = activityResult.getData();
+        if (activityResult.getResultCode() == RESULT_OK && data != null && data.getData() != null) {
+            io.execute(() -> saveToUri(output, data.getData(), replyId));
+        } else {
+            FileExports.remove(this, output.id);
+            finishingExport = false;
+            replyOk(replyId);
         }
     }
 
     private void publishImport(JSONObject notice) {
-        runOnUiThread(() -> {
-            if (web != null && ready) {
-                web.evaluateJavascript("window.dispatchEvent(new CustomEvent('prepmallow-import',{detail:" + notice + "}))", null);
-            }
-        });
+        try {
+            postBridgeMessage(new JSONObject().put("type", "import").put("detail", notice));
+        } catch (JSONException ignored) { }
     }
 
-    private void launchExport(FileExports.Output output) {
+    private void launchExport(FileExports.Output output, String replyId) {
         if (isFinishing() || isDestroyed() || systemDialogOpen) {
             FileExports.remove(this, output.id);
             finishingExport = false;
             toast("Could not start the export. Try again.");
+            replyError(replyId, "Could not start the export. Try again.");
             return;
         }
-        try {
-            if (output.share) {
+        if ("save".equals(output.action)) {
+            io.execute(() -> {
+                try {
+                    String savedLocation = exports.saveToMediaStore(output);
+                    FileExports.remove(this, output.id);
+                    finishingExport = false;
+                    toast("Saved to " + savedLocation);
+                    postBridgeMessage(new JSONObject()
+                        .put("type", "reply")
+                        .put("id", replyId)
+                        .put("ok", true)
+                        .put("savedLocation", savedLocation));
+                } catch (IOException | JSONException fallbackNeeded) {
+                    runOnUiThread(() -> launchCreateDocument(output, replyId));
+                }
+            });
+            return;
+        }
+        if (output.share) {
+            try {
                 Uri uri = output.uri(getPackageName());
-                Intent send = new Intent(Intent.ACTION_SEND).setType(output.mime)
+                Intent send = new Intent(Intent.ACTION_SEND)
+                    .setType(output.mime)
                     .putExtra(Intent.EXTRA_STREAM, uri)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 send.setClipData(ClipData.newRawUri(output.name, uri));
                 startActivity(Intent.createChooser(send, "Share file"));
                 finishingExport = false;
-            } else {
-                Intent create = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType(output.mime).putExtra(Intent.EXTRA_TITLE, output.name)
-                    .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                pendingSave = output;
-                systemDialogOpen = true;
-                startActivityForResult(create, SAVE_FILE);
+                replyOk(replyId);
+            } catch (RuntimeException unavailable) {
+                FileExports.remove(this, output.id);
+                finishingExport = false;
+                toast("Android could not open the share sheet.");
+                replyError(replyId, "Android could not open the share sheet.");
             }
+            return;
+        }
+        launchCreateDocument(output, replyId);
+    }
+
+    private void launchCreateDocument(FileExports.Output output, String replyId) {
+        try {
+            Intent create = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(output.mime)
+                .putExtra(Intent.EXTRA_TITLE, output.name)
+                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            pendingSave = output;
+            pendingSaveReplyId = replyId;
+            systemDialogOpen = true;
+            saveFileLauncher.launch(create);
         } catch (RuntimeException unavailable) {
             FileExports.remove(this, output.id);
             pendingSave = null;
+            pendingSaveReplyId = null;
             systemDialogOpen = false;
             finishingExport = false;
             toast("Android could not open the export.");
+            replyError(replyId, "Android could not open the export.");
         }
     }
 
-    private void saveToUri(FileExports.Output output, Uri uri) {
+    private void saveToUri(FileExports.Output output, Uri uri, String replyId) {
         try {
             if (!ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) throw new IOException("Invalid destination");
             try (FileInputStream source = new FileInputStream(FileExports.file(this, output.id));
@@ -302,10 +877,12 @@ public final class MainActivity extends Activity {
                 for (int count; (count = source.read(buffer)) != -1;) target.write(buffer, 0, count);
             }
             toast("File saved");
+            replyOk(replyId);
         } catch (IOException | RuntimeException error) {
             try { DocumentsContract.deleteDocument(getContentResolver(), uri); }
             catch (Exception ignored) { }
             toast("Could not save the file. Try another folder.");
+            replyError(replyId, "Could not save the file. Try another folder.");
         } finally {
             FileExports.remove(this, output.id);
             finishingExport = false;
@@ -316,37 +893,61 @@ public final class MainActivity extends Activity {
         runOnUiThread(() -> Toast.makeText(getApplicationContext(), message, Toast.LENGTH_SHORT).show());
     }
 
-    private void handleBack() {
-        if (web == null || !ready) { finish(); return; }
-        web.evaluateJavascript("Boolean(window.prepmallowHandleBack && window.prepmallowHandleBack())",
-            handled -> { if (!"true".equals(handled)) finish(); });
+    private void clearBackTimeout() {
+        pendingBackId = null;
+        if (pendingBackTimeout != null) {
+            mainHandler.removeCallbacks(pendingBackTimeout);
+            pendingBackTimeout = null;
+        }
     }
 
-    // Android 13+ uses the platform callback registered in onCreate; keep this
-    // override only for Back navigation on Android 10-12.
-    @android.annotation.SuppressLint("GestureBackNavigation")
-    @SuppressWarnings("deprecation")
-    @Override public void onBackPressed() { handleBack(); }
+    private void handleBack() {
+        if (web == null || !ready || replyProxy == null) {
+            finish();
+            return;
+        }
+        clearBackTimeout();
+        String id = UUID.randomUUID().toString();
+        pendingBackId = id;
+        pendingBackTimeout = () -> {
+            if (id.equals(pendingBackId)) {
+                pendingBackId = null;
+                if (web != null && web.canGoBack()) web.goBack();
+                else finish();
+            }
+        };
+        mainHandler.postDelayed(pendingBackTimeout, 450);
+        try {
+            postBridgeMessage(new JSONObject().put("type", "backRequest").put("id", id));
+        } catch (JSONException fallback) {
+            clearBackTimeout();
+            finish();
+        }
+    }
 
-    @Override protected void onSaveInstanceState(Bundle state) {
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         if (pendingShare != null) state.putParcelable("pending-share", pendingShare);
         String url = web == null ? null : web.getUrl();
         if (url != null && url.startsWith(LocalWorkspace.HOME + "#")) {
             String route = url.substring(LocalWorkspace.HOME.length());
-            if (route.matches("#/[a-z0-9/-]{0,70}")) state.putString("route", route);
+            if (route.matches("#/[a-zA-Z0-9/_-]{0,70}")) state.putString("route", route);
         }
         if (pendingSave != null) {
             state.putString("save-id", pendingSave.id);
             state.putString("save-name", pendingSave.name);
             state.putString("save-mime", pendingSave.mime);
+            state.putString("save-action", pendingSave.action);
         }
     }
 
     private void closeWorkspace() {
         ready = false;
+        replyProxy = null;
+        clearBackTimeout();
         if (web == null) return;
-        web.removeJavascriptInterface("PrepMallowAndroid");
+        WebViewCompat.removeWebMessageListener(web, "PrepMallowBridge");
         frame.removeView(web);
         web.destroy();
         web = null;
@@ -354,104 +955,34 @@ public final class MainActivity extends Activity {
         exports.close();
     }
 
-    @Override protected void onDestroy() {
-        if (Build.VERSION.SDK_INT >= 33 && backCallback != null) {
-            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
-        }
+    @Override
+    protected void onStop() {
+        if (pack != null && !"busy".equals(pack.state())) pack.stop();
+        super.onStop();
+    }
+
+    @Override
+    protected void onDestroy() {
         closeWorkspace();
+        synchronized (this) {
+            if (textRecognizer != null) {
+                textRecognizer.close();
+                textRecognizer = null;
+            }
+        }
         io.shutdown();
-        if(pack!=null)pack.close();
+        if (pack != null) pack.close();
         super.onDestroy();
     }
 
-    private PiePack pack;
-    private volatile boolean playIntro;
-    private void packEvent(String id,String type,String text){
-        runOnUiThread(()->{
-            if(web==null||isDestroyed())return;
-            try{
-                JSONObject d=new JSONObject().put("id",id).put("type",type).put("text",text);
-                web.evaluateJavascript("window.dispatchEvent(new CustomEvent('pie-pack',{detail:"+d+"}))",null);
-            }catch(org.json.JSONException ignored){}
-        });
-    }
-    @Override protected void onStop(){
-        if(pack!=null&&!"busy".equals(pack.state()))pack.stop();
-        super.onStop();
-    }
-    public final class AndroidBridge {
-        @JavascriptInterface public synchronized boolean takeIntro(){ boolean show=playIntro;playIntro=false;return show; }
-        @JavascriptInterface public String piePackState(){
-            return PieModel.NEON ? pack.state() : "unsupported";
-        }
-        @JavascriptInterface public String piePackMessage() { return pack.message(); }
-        @JavascriptInterface public void installPiePack() {
-            if (PieModel.NEON) pack.download();
-        }
-        @JavascriptInterface public void stopPiePack(){pack.stop();}
-        @JavascriptInterface public void clearPieContext(){pack.forget();}
-        @JavascriptInterface public void askLocalPie(String id,String q,String facts,String history){
-            if(!"ready".equals(piePackState())||q==null||facts==null||history==null||
-                q.length()>360||facts.length()>550||history.length()>6000){
-                packEvent(id,"error","PIE isn’t ready yet. Try again in a moment.");return;
-            }
-            try {
-                org.json.JSONArray previous = new org.json.JSONArray(history);
-                int count = Math.min(3, previous.length());
-                String[][] turns = new String[count][2];
-                for (int i = 0; i < count; i++) {
-                    JSONObject turn = previous.getJSONObject(previous.length() - count + i);
-                    turns[i][0] = turn.getString("question");
-                    turns[i][1] = turn.getString("answer");
-                }
-                pack.ask(id, q, facts, turns);
-            } catch (org.json.JSONException invalid) {
-                packEvent(id, "error", "Could not read this conversation. Clear chat and try again.");
-            }
-        }
-
-        @JavascriptInterface public void ready() {
-            runOnUiThread(() -> {
-                if (web == null || isDestroyed()) return;
-                ready = true;
-                processShare();
-            });
-        }
-
-        @JavascriptInterface public void pick(String kind, boolean multiple, boolean folder) {
-            runOnUiThread(() -> pickFiles(kind == null ? "any" : kind, multiple, folder));
-        }
-
-        @JavascriptInterface public String beginExport(String action, String name, String mime, long size) {
-            if (systemDialogOpen || finishingExport) return "";
-            return exports.begin(action, name, mime, size);
-        }
-
-        @JavascriptInterface public boolean appendExport(String id, String chunk) { return exports.append(id, chunk); }
-
-        @JavascriptInterface public boolean finishExport(String id) {
-            FileExports.Output output = exports.finish(id);
-            if (output == null) return false;
-            finishingExport = true;
-            runOnUiThread(() -> launchExport(output));
-            return true;
-        }
-
-        @JavascriptInterface public void cancelExport(String id) { exports.cancel(id); }
-
-        @JavascriptInterface public boolean copy(String text) {
-            if (text == null || text.length() > 200_000) return false;
-            runOnUiThread(() -> {
-                ClipData clip = ClipData.newPlainText("PrepMallow text", text);
-                if (Build.VERSION.SDK_INT >= 33) {
-                    PersistableBundle options = new PersistableBundle();
-                    options.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
-                    clip.getDescription().setExtras(options);
-                }
-                ClipboardManager clipboard = getSystemService(ClipboardManager.class);
-                if (clipboard != null) clipboard.setPrimaryClip(clip);
-            });
-            return true;
-        }
+    private void packEvent(String id, String type, String text) {
+        try {
+            JSONObject detail = new JSONObject()
+                .put("id", id)
+                .put("type", type)
+                .put("text", text)
+                .put("state", piePackState());
+            postBridgeMessage(new JSONObject().put("type", "pie-pack").put("detail", detail));
+        } catch (JSONException ignored) { }
     }
 }

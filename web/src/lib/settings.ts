@@ -3,8 +3,11 @@
  */
 export type PageEdit = { index: number; rotation: number; keep: boolean };
 export type ImageType = "image/jpeg" | "image/png" | "image/webp";
+export type ScanFilter = "auto" | "color" | "grayscale" | "bw" | "original";
+export type ImagePageEdit = { rotation: number; filter?: ScanFilter };
+export type QuadPoint = [number, number];
 
-import {documentDefaults} from "./doc-catalog.js";
+import { documentDefaults } from "./doc-catalog.js";
 export const defaultSettings = {
   ...documentDefaults,
   collageColumns: "2", collageCell: "800", collageGap: "16", collageFit: "contain",
@@ -47,6 +50,33 @@ export const defaultSettings = {
   minKB: "",
   maxPages: "",
   checksum: false,
+  // CamScanner-grade Document Suite settings
+  scanMode: "document",
+  scanFilter: "auto",
+  scanOutput: "pdf",
+  scanPageLimit: "20",
+  bookSpine: "50",
+  bookRtl: false,
+  idCardType: "id1",
+  idLayout: "vertical",
+  idScale: "true",
+  idWatermark: true,
+  idWatermarkText: "",
+  ocrAlsoTxt: false,
+  signInk: "#1a1528",
+  signX: "62",
+  signY: "78",
+  signScale: "28",
+  stampPreset: "none",
+  stampText: "",
+  stampDate: true,
+  stampX: "14",
+  stampY: "82",
+  lockPassword: "",
+  lockConfirm: "",
+  lockAllowPrint: true,
+  imagePageEdits: {} as Record<string, ImagePageEdit>,
+  scanQuads: {} as Record<string, QuadPoint[]>,
 };
 
 export type Settings = typeof defaultSettings;
@@ -56,9 +86,12 @@ export const reusableSettings: Record<string, (keyof Settings)[]> = {
   "compress-image": ["target", "keepPixels", "format", "compressWidth", "compressHeight", "compressFit", "background", "fillTransparency"],
   "resize-image": ["width", "height", "fit", "format", "quality", "background", "fillTransparency", "noUpscale"],
   "convert-image": ["format", "quality", "background", "fillTransparency"],
-  "images-to-pdf": ["pageSize", "orientation", "margin", "photoLayout", "photoFit", "photoQuality"],
+  "images-to-pdf": ["pageSize", "orientation", "margin", "photoLayout", "photoFit", "photoQuality", "targetPdfKB"],
   "pdf-to-images": ["dpi", "format", "quality"],
   "compress-pdf": ["scanDetail", "grayscale"],
   "remove-image-metadata": ["format", "quality"],
   "check-file": ["maxKB", "expected", "checkWidth", "checkHeight", "minKB", "maxPages", "checksum"],
+  "document-scanner": ["scanMode", "scanFilter", "scanOutput", "pageSize", "margin", "targetPdfKB"],
+  "id-card-scanner": ["idCardType", "idLayout", "idScale", "pageSize", "idWatermark"],
+  "searchable-pdf": ["scanFilter", "ocrAlsoTxt"],
 };

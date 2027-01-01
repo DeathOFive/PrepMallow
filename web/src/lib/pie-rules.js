@@ -21,6 +21,11 @@ export function personalPatterns(text) {
 }
 
 const intents = [
+  ["id-card-scanner", /\b(?:scan|capture|front\s*(?:and|&)\s*back)\b.*\b(cnic|nadra|id\s*card|passport|driver'?s?\s*licen[cs]e)\b|\b(cnic|id\s*card|nadra)\s+(?:scan|scanner|pdf|sheet)\b/],
+  ["document-scanner", /\b(?:cam\s*scanner|document\s+scanner|scan\s+(?:a\s+|my\s+)?(?:document|receipt|book|paper|pages?)|two[- ]page\s+spread|spine\s+split)\b/],
+  ["searchable-pdf", /\bsearchable\s+pdf\b|\bmake\b.*\bpdf\b.*\bsearchable\b/],
+  ["pdf-lock", /\b(?:lock|encrypt|password[- ]protect|add\s+(?:a\s+)?password)\b.*\bpdf\b/],
+  ["sign-stamp-pdf", /\b(?:sign\s+and\s+stamp|date\s+stamp|approval\s+stamp)\b|\b(?:draw\s+signature|stamp)\b.*\bpdf\b/],
   ["privacy-review", /\b(private|privacy|sensitive|personal details|cnic)\b/],
   ["verify-download", /\b(verify|checksum|sha-?256)\b/],
   ["extract-pdf-text", /\b(extract|read|copy)\b.*\bpdf\b.*\btext\b|\btext from (?:a |the )?pdf\b/],
@@ -28,6 +33,7 @@ const intents = [
   ["compress-pdf", /\b(compress|shrink|reduce)\b.*\bpdf\b|\bpdf\b.*\b(under|below|smaller)\b/],
   ["merge-pdf", /\b(merge|combine|join)\b.*\bpdfs?\b/],
   ["images-to-pdf", /\b(photos?|images?)\b.*\b(?:to|into|as)\s+(?:a\s+)?pdf\b/],
+  ["image-collage", /\b(combine|stitch|collage|grid)\b.*\b(photos?|images?|pictures?)\b/],
   ["photo-workflow", /\b(workflow|recipe)\b/],
   ["create-zip", /\b(zip|archive)\b/],
   ["smart-prep", /\b(compress|shrink|fit|under|below|at most)\b/],
@@ -38,6 +44,13 @@ export function interpret(request) {
   const slug = intents.find(([, pattern]) => pattern.test(text))?.[0] || predictIntent(text);
   if (!slug) return null;
   const settings = {};
+  if (slug === "document-scanner") {
+    if (/\breceipt\b/.test(text)) Object.assign(settings, { scanMode: "receipt", scanFilter: "bw" });
+    else if (/\bbook\b|\bspread\b|\bspine\b/.test(text)) Object.assign(settings, { scanMode: "book", scanFilter: "auto" });
+  }
+  if (slug === "id-card-scanner" && /\bpassport\b/.test(text)) {
+    settings.idCardType = "passport";
+  }
   if (slug === "smart-prep" || slug === "photo-workflow" || slug === "compress-pdf") {
     const limit = text.match(/(-?\d+(?:\.\d+)?)\s*(mb|kb)\b/);
     if (/\b(?:gb|kib|mib|bytes?)\b/.test(text)) return null;

@@ -5,6 +5,7 @@ package com.saaimsohail.prepmallow;
 
 import android.content.ClipData;
 import android.content.ContentResolver;
+import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
@@ -15,12 +16,14 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -32,20 +35,26 @@ final class FileImports {
     private static final long SOURCE_TTL_MS = 10 * 60 * 1000;
     private static final String[] DETAILS = { OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE };
 
+    private final Context context;
     private final ContentResolver resolver;
     private final String ownAuthority;
     private final ConcurrentHashMap<String, Source> sources = new ConcurrentHashMap<>();
 
-    FileImports(ContentResolver resolver, String ownAuthority) {
-        this.resolver = resolver;
+    FileImports(Context context, String ownAuthority) {
+        this.context = context.getApplicationContext();
+        this.resolver = this.context.getContentResolver();
         this.ownAuthority = ownAuthority;
     }
 
     private static final class Source {
         final Uri uri;
+        final File localFile;
         final long expiresAt = SystemClock.elapsedRealtime() + SOURCE_TTL_MS;
 
-        Source(Uri uri) { this.uri = uri; }
+        Source(Uri uri, File localFile) {
+            this.uri = uri;
+            this.localFile = localFile;
+        }
     }
 
     private static final class Selection {
@@ -98,7 +107,7 @@ final class FileImports {
                 }
                 addDocument(selection, uri, "");
             }
-            if (uris.isEmpty() && source.equals("share")) {
+            if (uris.isEmpty() && "share".equals(source)) {
                 selection.warnings.put("Share an image, PDF, ZIP or other file with PrepMallow.");
             }
         } catch (RuntimeException problem) {
@@ -150,7 +159,7 @@ final class FileImports {
                             else truncated = true;
                         } else {
                             Uri document = DocumentsContract.buildDocumentUriUsingTree(tree, id);
-                            add(selection, document, name, mime, cursor.isNull(3) ? -1L : cursor.getLong(3), relativePath);
+                            add(selection, document, null, name, mime, cursor.isNull(3) ? -1L : cursor.getLong(3), relativePath);
                         }
                     }
                 }
@@ -161,6 +170,93 @@ final class FileImports {
             selection.warnings.put("Android could not read part of this folder.");
         }
         return notice("picker", selection);
+    }
+
+    /**
+     * Registers on-device ML Kit Document Scanner output URIs (which Play Services writes into
+     * cache or exposes via content://) so WebView can stream them over WebViewAssetLoader.
+     */
+    JSONObject fromScanResult(List<Uri> pageUris, Uri pdfUri) {
+        prune();
+        JSONArray pages = new JSONArray();
+        JSONArray warnings = new JSONArray();
+        long totalBytes = 0;
+        int index = 0;
+        for (Uri uri : pageUris) {
+            if (index >= MAX_FILES) {
+                warnings.put("Imported the first 40 scanned pages.");
+                break;
+            }
+            index++;
+            String name = String.format(Locale.ROOT, "scan-page-%02d.jpg", index);
+            JSONObject entry = registerScanUri(uri, name, "image/jpeg", totalBytes, warnings);
+            if (entry != null) {
+                totalBytes += entry.optLong("size", 0L);
+                pages.put(entry);
+            }
+        }
+        JSONObject pdfEntry = null;
+        if (pdfUri != null) {
+            pdfEntry = registerScanUri(pdfUri, "scanned-document.pdf", "application/pdf", totalBytes, warnings);
+        }
+        try {
+            JSONObject result = new JSONObject();
+            result.put("source", "scanner");
+            result.put("files", pages);
+            if (pdfEntry != null) result.put("pdf", pdfEntry);
+            result.put("warnings", warnings);
+            return result;
+        } catch (JSONException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    private JSONObject registerScanUri(Uri uri, String fallbackName, String mime, long usedBytes, JSONArray warnings) {
+        if (uri == null) return null;
+        File localFile = null;
+        long size = -1L;
+        if ("file".equals(uri.getScheme()) && uri.getPath() != null) {
+            try {
+                File candidate = new File(uri.getPath()).getCanonicalFile();
+                File cacheRoot = context.getCacheDir().getCanonicalFile();
+                File filesRoot = context.getFilesDir().getCanonicalFile();
+                if (!candidate.getPath().startsWith(cacheRoot.getPath() + File.separator)
+                    && !candidate.getPath().startsWith(filesRoot.getPath() + File.separator)) {
+                    warnings.put(fallbackName + " · Scan output outside app sandbox was blocked.");
+                    return null;
+                }
+                if (!candidate.isFile()) return null;
+                localFile = candidate;
+                size = candidate.length();
+            } catch (IOException badPath) {
+                return null;
+            }
+        } else if (isReadableContentUri(uri)) {
+            try (Cursor cursor = resolver.query(uri, DETAILS, null, null, null)) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    int sizeCol = cursor.getColumnIndex(OpenableColumns.SIZE);
+                    if (sizeCol >= 0 && !cursor.isNull(sizeCol)) size = cursor.getLong(sizeCol);
+                }
+            } catch (RuntimeException ignored) { }
+        } else {
+            return null;
+        }
+        if (size > MAX_FILE_BYTES || (size > 0 && size > MAX_TOTAL_BYTES - usedBytes)) {
+            warnings.put(fallbackName + " · Exceeds the file size limit.");
+            return null;
+        }
+        String id = UUID.randomUUID().toString();
+        sources.put(id, new Source(localFile == null ? uri : null, localFile));
+        try {
+            JSONObject obj = new JSONObject();
+            obj.put("id", id);
+            obj.put("name", fallbackName);
+            obj.put("mime", mime);
+            if (size >= 0) obj.put("size", size);
+            return obj;
+        } catch (JSONException impossible) {
+            throw new IllegalStateException(impossible);
+        }
     }
 
     private void addDocument(Selection selection, Uri uri, String relativePath) {
@@ -177,13 +273,13 @@ final class FileImports {
                 if (nameColumn >= 0) name = nameOf(cursor.getString(nameColumn));
                 if (sizeColumn >= 0 && !cursor.isNull(sizeColumn)) size = cursor.getLong(sizeColumn);
             }
-            add(selection, uri, name, resolver.getType(uri), size, relativePath);
+            add(selection, uri, null, name, resolver.getType(uri), size, relativePath);
         } catch (RuntimeException problem) {
             selection.warnings.put(name + " · Android could not read this file.");
         }
     }
 
-    private void add(Selection selection, Uri uri, String name, String mime, long size, String relativePath) {
+    private void add(Selection selection, Uri uri, File localFile, String name, String mime, long size, String relativePath) {
         if (size > MAX_FILE_BYTES || size > MAX_TOTAL_BYTES - selection.bytes) {
             selection.warnings.put(name + " · Exceeds the file size limit.");
             return;
@@ -195,7 +291,7 @@ final class FileImports {
             file.put("name", name);
             file.put("mime", mime == null ? "application/octet-stream" : mime);
             if (!relativePath.isEmpty()) file.put("relativePath", relativePath);
-            sources.put(id, new Source(uri));
+            sources.put(id, new Source(uri, localFile));
             selection.files.put(file);
             selection.bytes += Math.max(0, size);
         } catch (JSONException impossible) {
@@ -206,6 +302,7 @@ final class FileImports {
     InputStream open(String id) throws IOException {
         Source source = sources.remove(id);
         if (source == null || source.expiresAt < SystemClock.elapsedRealtime()) return null;
+        if (source.localFile != null) return new FileInputStream(source.localFile);
         return resolver.openInputStream(source.uri);
     }
 

@@ -8,7 +8,7 @@ import {documentTools,fieldDefinitions} from "../src/lib/doc-catalog.js";
 import {mentionedType,documentType} from "../src/lib/pie-files.js";
 
 test("Tool directory covers every document field and has unique actions",()=>{
-  assert.equal(new Set(tools.map(t=>t.slug)).size,60);
+  assert.equal(new Set(tools.map(t=>t.slug)).size,65);
   assert.equal(documentTools.length,36);
   for(const t of documentTools){
     assert.ok(t.accepts.length);

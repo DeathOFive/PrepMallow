@@ -58,6 +58,24 @@ function photoFrame(page, margin, perPage, slot) {
     };
 }
 
+async function renderEntryForPdf(entry, settings) {
+    const edit = settings.imagePageEdits?.[entry.id];
+    const quad = settings.scanQuads?.[entry.id];
+    const rotation = edit?.rotation || 0;
+    const filter = edit?.filter || "original";
+    if (rotation || (filter && filter !== "original") || (quad && quad.length === 4)) {
+        const { processScannedCanvas } = await import("./scanner-engine");
+        const canvas = await processScannedCanvas(entry.file, quad, rotation, filter, 3200);
+        return {
+            source: canvas,
+            width: canvas.width,
+            height: canvas.height,
+            close() { canvas.width = 1; },
+        };
+    }
+    return decodeImage(entry.file);
+}
+
 async function placePhoto(pdf, page, source, frame, settings, profile) {
     const fill = settings.pageSize !== "photo" && settings.photoFit === "crop";
     const aspect = frame.width / frame.height;
@@ -81,18 +99,17 @@ async function placePhoto(pdf, page, source, frame, settings, profile) {
     }
 }
 
-export async function photosToPdf(entries, settings, progress, signal) {
+async function buildPhotosPdfAttempt(entries, settings, profile, margin, perPage, progress, signal) {
     const { PDFDocument } = await pdfLib();
     const pdf = await PDFDocument.create();
-    const margin = integer(settings.margin, "Page margin", 0, 72);
-    const perPage = settings.pageSize === "photo" ? 1 : ({ two: 2, four: 4 }[settings.photoLayout] || 1);
-    const profile = photoProfiles[settings.photoQuality] || photoProfiles.balanced;
     let page;
     let total = 0;
-    for (const [index, { file }] of entries.entries()) {
+    for (const [index, entry] of entries.entries()) {
         signal.throwIfAborted();
         progress("Preparing photo " + (index + 1) + " of " + entries.length);
-        const source = await decodeImage(file).catch(error => { throw new Error(file.name + " · " + error.message); });
+        const source = await renderEntryForPdf(entry, settings).catch(error => {
+            throw new Error(entry.file.name + " · " + error.message);
+        });
         try {
             signal.throwIfAborted();
             const slot = index % perPage;
@@ -103,12 +120,44 @@ export async function photosToPdf(entries, settings, progress, signal) {
         } finally {
             source.close();
         }
+        await new Promise(resolve => setTimeout(resolve, 0));
     }
-    const count = pdf.getPageCount();
+    return { blob: await savePdf(pdf), count: pdf.getPageCount() };
+}
+
+export async function photosToPdf(entries, settings, progress, signal) {
+    const margin = integer(settings.margin, "Page margin", 0, 72);
+    const perPage = settings.pageSize === "photo" ? 1 : ({ two: 2, four: 4 }[settings.photoLayout] || 1);
+    const targetBytes = settings.targetPdfKB?.trim()
+        ? integer(settings.targetPdfKB, "Target PDF size", 15, 80_000) * 1000
+        : null;
+    let profile = photoProfiles[settings.photoQuality] || photoProfiles.balanced;
+    let best = await buildPhotosPdfAttempt(entries, settings, profile, margin, perPage, progress, signal);
+
+    if (targetBytes && best.blob.size > targetBytes) {
+        const ladder = [
+            { edge: 1800, pixels: 3_000_000, quality: .74 },
+            { edge: 1350, pixels: 1_750_000, quality: .58 },
+            { edge: 960, pixels: 920_000, quality: .42 },
+        ];
+        for (const [pass, candidateProfile] of ladder.entries()) {
+            signal.throwIfAborted();
+            progress(`Fitting PDF under ${settings.targetPdfKB} KB (pass ${pass + 2})…`);
+            const next = await buildPhotosPdfAttempt(entries, settings, candidateProfile, margin, perPage, () => {}, signal);
+            if (next.blob.size < best.blob.size) best = next;
+            if (best.blob.size <= targetBytes) break;
+        }
+    }
+
+    const inputBytes = entries.reduce((sum, e) => sum + e.file.size, 0);
     return {
         name: outputStem(settings.filename, "photos", "pdf") + ".pdf",
-        blob: await savePdf(pdf),
-        detail: count + (count === 1 ? " page" : " pages") + " · " + entries.length + (entries.length === 1 ? " photo" : " photos"),
+        blob: best.blob,
+        originalBytes: inputBytes,
+        detail: best.count + (best.count === 1 ? " page" : " pages") + " · " + entries.length + (entries.length === 1 ? " photo" : " photos"),
+        warning: targetBytes && best.blob.size > targetBytes
+            ? "Smallest readable PDF is " + Math.ceil(best.blob.size / 1000) + " KB (above " + settings.targetPdfKB + " KB). Try fewer photos or a higher limit."
+            : undefined,
     };
 }
 

@@ -10,6 +10,11 @@ const examples = {
   "verify-download": ["compare file checksum", "check downloaded file fingerprint", "compare publisher hash"],
   "photo-workflow": ["save a photo recipe", "batch prepare and rename pictures", "reuse saved photo settings"],
   "create-zip": ["bundle files together", "pack files into an archive", "create a zip folder"],
+  "document-scanner": ["scan paper document with camera", "straighten skewed document photo", "camscanner multi page document", "split two page book spread", "clean shadow from scanned receipt"],
+  "id-card-scanner": ["scan cnic front and back", "put both sides of id card on one page", "scan national identity card or passport"],
+  "searchable-pdf": ["make scanned pdf searchable", "add invisible ocr text layer to scan"],
+  "sign-stamp-pdf": ["draw handwritten signature and date stamp on pdf", "place approval stamp on pdf page"],
+  "pdf-lock": ["lock pdf document with password", "encrypt pdf file before sharing"],
 };
 const stop = new Set("a an the this my please to from for into in and as of can you i it".split(" "));
 function tokens(text) {

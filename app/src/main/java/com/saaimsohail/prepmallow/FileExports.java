@@ -3,13 +3,19 @@
  */
 package com.saaimsohail.prepmallow;
 
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.net.Uri;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.util.Base64;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.util.UUID;
 
 final class FileExports {
@@ -26,13 +32,15 @@ final class FileExports {
         final String id;
         final String name;
         final String mime;
+        final String action;
         final boolean share;
 
-        Output(String id, String name, String mime, boolean share) {
+        Output(String id, String name, String mime, String action) {
             this.id = id;
             this.name = name;
             this.mime = mime;
-            this.share = share;
+            this.action = action;
+            this.share = "share".equals(action);
         }
 
         Uri uri(String packageName) {
@@ -55,9 +63,10 @@ final class FileExports {
     }
 
     synchronized String begin(String action, String name, String mime, long total) {
-        if (active != null || total < 0 || total > MAX_OUTPUT_BYTES || (!"save".equals(action) && !"share".equals(action))) return "";
+        if (active != null || total < 0 || total > MAX_OUTPUT_BYTES
+            || (!"save".equals(action) && !"saveAs".equals(action) && !"share".equals(action))) return "";
         String id = UUID.randomUUID().toString().replace("-", "");
-        Output output = new Output(id, safeName(name), safeMime(mime), "share".equals(action));
+        Output output = new Output(id, safeName(name), safeMime(mime), action);
         File file = file(context, id);
         if (!file.getParentFile().mkdirs()) return "";
         try {
@@ -70,7 +79,8 @@ final class FileExports {
     }
 
     synchronized boolean append(String id, String base64) {
-        if (active == null || !active.output.id.equals(id) || base64 == null || base64.length() > (MAX_CHUNK_BYTES + 2) / 3 * 4) return false;
+        if (active == null || !active.output.id.equals(id) || base64 == null
+            || base64.length() > (MAX_CHUNK_BYTES + 2) / 3 * 4) return false;
         try {
             byte[] bytes = Base64.decode(base64, Base64.NO_WRAP);
             if (bytes.length > MAX_CHUNK_BYTES || bytes.length > active.total - active.written) return false;
@@ -105,6 +115,46 @@ final class FileExports {
 
     synchronized void close() {
         if (active != null) cancel(active.output.id);
+    }
+
+    /**
+     * Persists the exported payload directly into Android Scoped Storage (MediaStore) on API 29+
+     * so saved PDFs, images, and archives survive app uninstall without broad storage permissions.
+     */
+    String saveToMediaStore(Output output) throws IOException {
+        ContentResolver resolver = context.getContentResolver();
+        boolean isImage = output.mime.startsWith("image/") && !output.mime.equals("image/svg+xml");
+        Uri collection = isImage
+            ? MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            : MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+        String folder = (isImage ? Environment.DIRECTORY_PICTURES : Environment.DIRECTORY_DOWNLOADS) + "/PrepMallow";
+
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.MediaColumns.DISPLAY_NAME, output.name);
+        values.put(MediaStore.MediaColumns.MIME_TYPE, output.mime);
+        values.put(MediaStore.MediaColumns.RELATIVE_PATH, folder);
+        values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+
+        Uri itemUri = resolver.insert(collection, values);
+        if (itemUri == null) throw new IOException("MediaStore could not allocate destination");
+        try {
+            try (FileInputStream source = new FileInputStream(file(context, output.id));
+                 OutputStream target = resolver.openOutputStream(itemUri, "w")) {
+                if (target == null) throw new IOException("MediaStore stream unavailable");
+                byte[] buffer = new byte[64 * 1024];
+                for (int count; (count = source.read(buffer)) != -1;) {
+                    target.write(buffer, 0, count);
+                }
+            }
+            ContentValues complete = new ContentValues();
+            complete.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            resolver.update(itemUri, complete, null, null);
+            return folder + "/" + output.name;
+        } catch (IOException | RuntimeException error) {
+            try { resolver.delete(itemUri, null, null); }
+            catch (RuntimeException ignored) { }
+            throw error instanceof IOException ? (IOException) error : new IOException(error);
+        }
     }
 
     void prune(String keepId) {

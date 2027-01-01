@@ -133,7 +133,10 @@ export const INTENT_ALIAS_DICTIONARY: AliasRule[] = [
     subtitle: "Hit exact KB limits (50 KB, 100 KB, 200 KB) and portal pixel dimensions",
     badge: "SmartPrep",
     phrases: ["shrink photo", "shrink image", "compress photo", "reduce image size", "passport photo size", "portal upload photo", "photo under 100kb", "photo under 200kb", "make picture smaller"],
-    patterns: [/\b(shrink|compress|reduce|fit)\b.*\b(photo|image|picture|jpg|jpeg|png|webp|selfie)\b|\b(passport|portal|application)\s+photo\b/i],
+    patterns: [
+      /\b(shrink|compress|reduce|fit|make|resize|export|prepare)\b.*\b(photo|image|picture|jpg|jpeg|png|webp|avif|selfie)\b|\b(passport|portal|application)\s+photo\b/i,
+      /\b(webp|jpe?g|png|avif)\b.*\b(\d+\s*(kb|mb)|\d{2,4}\s*[x×]\s*\d{2,4})\b/i,
+    ],
     settings: { target: "200" },
   },
   {
@@ -255,12 +258,12 @@ export function extractNaturalSettings(query: string, slug: string): Partial<Set
     patch.idLayout = "side-by-side";
   }
 
-  if (/\bto\s+png\b|\bas\s+png\b/.test(q) && slug === "convert-image") {
+  if (/\b(to|as|make(?:\s+a)?)\s+png\b/.test(q) && slug === "convert-image") {
     patch.format = "image/png";
-  } else if (/\bto\s+webp\b|\bas\s+webp\b/.test(q)) {
+  } else if (/\bwebp\b/.test(q)) {
     if (slug === "convert-image" || slug === "compress-image") patch.format = "image/webp";
     if (slug === "smart-prep") patch.smartFormat = "image/webp";
-  } else if (/\bto\s+jpe?g\b|\bas\s+jpe?g\b/.test(q)) {
+  } else if (/\b(to|as|make(?:\s+a)?)\s+jpe?g\b/.test(q)) {
     if (slug === "convert-image" || slug === "compress-image") patch.format = "image/jpeg";
     if (slug === "smart-prep") patch.smartFormat = "image/jpeg";
   }

@@ -39,10 +39,9 @@ def run(chromium=None):
                 return canvas.toDataURL().split(',')[1];
             }""")
             image = {"name": "scan.png", "mimeType": "image/png", "buffer": base64.b64decode(png)}
-            page.locator("#pie-opener").click()
-            page.locator("#pie-request").fill("Make a WebP under 120 KB at 640x480")
-            page.locator(".pie-send").click()
-            page.get_by_role("button", name="Advanced settings").click()
+            page.locator("#pie-engine-pill").click()
+            page.locator("#pm-liquid-search-input").fill("Make a WebP under 120 KB at 640x480")
+            page.locator("#pm-liquid-search-input").press("Enter")
             page.locator(".workspace input[type=file]").first.set_input_files(image)
             page.get_by_role("button", name="Prepare photos").click()
             expect(page.get_by_text("640 × 480 px", exact=True).first).to_be_visible()
@@ -72,9 +71,8 @@ def run(chromium=None):
             page.get_by_role("button", name="Review file").click()
             expect(page.locator(".result-facts div").filter(has_text="Email addresses").locator("dd")).to_have_text("1")
             page.goto(origin)
-            page.locator("#pie-opener").click()
-            page.locator(".pie-settings summary").click()
-            page.locator(".pie-settings select").select_option("ur")
+            page.locator("#pie-engine-pill").click()
+            expect(page.locator("#pm-liquid-search-input")).to_be_focused()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert not remote, remote
             browser.close()
